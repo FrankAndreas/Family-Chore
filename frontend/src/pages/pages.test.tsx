@@ -130,4 +130,33 @@ describe('pages load their data on mount', () => {
         expect(api.getAnalyticsSummary).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(document.querySelector('.skeleton, [class*="skeleton"]')).toBeNull());
     });
+
+    // The pages' own dialogs are real dialogs (the shared Modal): named, and Escape closes them
+    it('AdminDashboard: rejecting asks in a dialog', async () => {
+        vi.mocked(api.getReviewQueue).mockImplementation(() => ok([{ id: 7, task_id: 1, user_id: 2, status: 'IN_REVIEW', task: { name: 'Make Bed' } }]));
+        renderPage(<AdminDashboard />);
+        fireEvent.click(await screen.findByRole('button', { name: /Reject/ }));
+        const dialog = await screen.findByRole('dialog', { name: 'Reject Task' });
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('UserManagement: deducting points and deleting ask in dialogs', async () => {
+        renderPage(<UserManagement />);
+        fireEvent.click((await screen.findAllByRole('button', { name: 'Deduct Points' }))[0]);
+        const penalty = await screen.findByRole('dialog', { name: 'Deduct Points' });
+        fireEvent.keyDown(penalty, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        fireEvent.click(screen.getByRole('button', { name: 'users.deleteData' }));
+        expect(await screen.findByRole('dialog', { name: 'Delete User' })).toBeInTheDocument();
+    });
+
+    // A title in the text gradient turns an emoji into a coloured block: the emoji sits outside the gradient
+    it('AnalyticsDashboard: the title emoji is not in the gradient text', async () => {
+        renderPage(<AnalyticsDashboard />);
+        const title = await screen.findByRole('heading', { level: 1 });
+        const emoji = [...title.querySelectorAll('*'), title].filter(e => e.textContent?.includes('📊'));
+        const inGradient = emoji.some(e => e.closest('.bg-clip-text') !== null);
+        expect(inGradient).toBe(false);
+    });
 });

@@ -586,28 +586,7 @@
   font-size: 0.85rem;
 }
 
-/* The pages' own dialogs (AdminDashboard, UserManagement), not the Modal component: nearly solid in the page colour */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in oklab, var(--fh-page) 70%, transparent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background: color-mix(in oklab, var(--fh-page) 95%, transparent);
-  backdrop-filter: blur(var(--fh-blur-glass));
-  padding: 2rem;
-  border-radius: 24px;
-  width: 90%;
-  max-width: 500px;
-  border: 1px solid var(--fh-line);
-  color: var(--fh-ink);
-}
-
+/* The action row of the reward page's and the split dialog's buttons */
 .modal-actions {
   display: flex;
   gap: 1rem;
@@ -615,4 +594,75 @@
 
 .modal-actions .btn {
   flex: 1;
+}
+
+/* From Dashboard.css (themes 2026-11-28, family-chore part 4): the history filters and badges of the child and family
+   dashboards. They lived in the admin pages' CSS, which only loads once an admin page was opened (lazy chunks), so
+   those pages had them unstyled. With the theme's roles, until part 5 */
+.filters-bar {
+  display: flex;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+  background: var(--fh-surface);
+  padding: var(--spacing-md);
+  border-radius: var(--app-radius-md);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.filter-select,
+.filter-input {
+  background: var(--fh-field);
+  border: 1px solid var(--fh-line-strong);
+  border-radius: var(--fh-radius-control);
+  padding: 0.6rem 1rem;
+  color: var(--fh-ink);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  transition: all var(--transition-fast);
+}
+
+.filter-select:focus,
+.filter-input:focus {
+  outline: none;
+  border-color: var(--fh-accent);
+}
+
+.filter-input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.filter-input::placeholder {
+  color: var(--fh-muted);
+}
+
+.filter-select option {
+  background-color: var(--fh-page);
+  color: var(--fh-ink);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25em 0.75em;
+  border-radius: 9999px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.badge-success {
+  background: color-mix(in oklab, var(--fh-success) 15%, transparent);
+  color: var(--fh-success);
+  border: 1px solid color-mix(in oklab, var(--fh-success) 30%, transparent);
+}
+
+.badge-warning {
+  background: color-mix(in oklab, var(--fh-warning) 15%, transparent);
+  color: var(--fh-warning);
+  border: 1px solid color-mix(in oklab, var(--fh-warning) 30%, transparent);
 }

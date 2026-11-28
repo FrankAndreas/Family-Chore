@@ -169,3 +169,88 @@ test('the task form marks a missing name', async ({ page, request }, info) => {
     const danger = await error.evaluate(e => getComputedStyle(e).color);
     await expect.poll(() => name.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(danger);
 });
+
+// The admin dashboard's figures are cards, and the top performers' rank, name, role and points don't run together
+// (their classes were never defined on this page)
+test('the admin dashboard figures and top performers', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin');
+    const figure = page.getByRole('heading', { name: 'Total Users' }).locator('xpath=ancestor::*[contains(@class,"glass-card")][1]');
+    await expect(figure).toBeVisible();
+    const row = page.getByText(/^#1$/).locator('..');
+    const parts = await row.evaluate(e => [...e.children].map(c => c.getBoundingClientRect()).map(r => [r.left, r.right]));
+    for (let i = 1; i < parts.length; i++) expect(parts[i][0] - parts[i - 1][1]).toBeGreaterThanOrEqual(8);
+});
+
+// The pages' own dialogs are readable on the page colour, close with Escape and give the focus back
+test('the deduct-points dialog', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/users');
+    const opener = page.getByRole('button', { name: 'Deduct Points' }).first();
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Deduct Points' });
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    // Fields in the page's font, not the browser's small form font (13.33px)
+    const field = dialog.getByLabel('Reason');
+    expect(await field.evaluate(e => getComputedStyle(e).fontSize)).toBe(await page.evaluate(() => getComputedStyle(document.body).fontSize));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+});
+
+// The add-task form keeps its columns side by side on a wide screen and one on a phone (its grid came from the admin
+// pages' CSS)
+test('the add-task form has columns', async ({ page, request }, info) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await page.getByRole('button', { name: /Add New Task/ }).click();
+    // Measured after the form's fade-in (it slides up)
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const name = await page.getByLabel('Task Name').boundingBox();
+    const description = await page.getByLabel('Description').boundingBox();
+    if (info.project.name === 'phone') {
+        // One column on a phone: the description under the name
+        expect(description!.y).toBeGreaterThan(name!.y + name!.height);
+        return;
+    }
+    expect(Math.abs(name!.y - description!.y)).toBeLessThan(2);
+    expect(description!.x).toBeGreaterThan(name!.x + name!.width);
+});
+
+// The delete-role question is readable, its role picker too
+test('the delete-role dialog', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/roles');
+    const opener = page.getByTitle('Delete Role').first();
+    await opener.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    // Escape closes it and gives the focus back to the button that opened it
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+});
+
+// Fields keep the font their page gives them: the import box is monospace, the multiplier editor large (a font
+// shorthand on every field once reset both)
+test('fields keep their own font', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await page.getByRole('button', { name: /Import/ }).click();
+    const json = page.getByRole('dialog').getByLabel('Task JSON');
+    await expect(json).toBeVisible();
+    expect(await json.evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
+    await page.keyboard.press('Escape');
+    await page.goto('/admin/roles');
+    await page.getByTitle('Edit Multiplier').first().click();
+    const multiplier = page.getByLabel(/Multiplier for/);
+    expect(await multiplier.evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
+});

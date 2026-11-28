@@ -7,8 +7,7 @@ import TaskForm, { type TaskFormData } from '../../components/TaskForm';
 import ImportTasksModal from '../../components/ImportTasksModal';
 import { useToast } from '../../context/ToastContext';
 import { useTranslation } from 'react-i18next';
-import '../../styles/SharedDashboard.css';
-import './Dashboard.css';
+import { BUTTON, BUTTON_SECONDARY, BUTTON_SMALL, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, TASK_GRID } from '../../ui';
 
 // Extracted sub-components (C2 decomposition)
 import DeleteTaskModal from './TaskManagement/DeleteTaskModal';
@@ -247,21 +246,21 @@ const TaskManagement: React.FC = () => {
     // Get schedule icon and label
     const getScheduleInfo = (type: string) => {
         switch (type) {
-            case 'daily': return { icon: '📅', label: 'Daily', color: '#3b82f6' };
-            case 'weekly': return { icon: '📆', label: 'Weekly', color: '#8b5cf6' };
-            case 'recurring': return { icon: '🔄', label: 'Recurring', color: '#10b981' };
-            default: return { icon: '📋', label: type, color: '#6b7280' };
+            case 'daily': return { icon: '📅', label: 'Daily', tone: 'border-accent/40 bg-accent/15 text-accent' };
+            case 'weekly': return { icon: '📆', label: 'Weekly', tone: 'border-accent-3/40 bg-accent-3/15 text-accent-3' };
+            case 'recurring': return { icon: '🔄', label: 'Recurring', tone: 'border-success/40 bg-success/15 text-success' };
+            default: return { icon: '📋', label: type, tone: 'border-line-strong bg-hover text-muted' };
         }
     };
 
     if (loading) {
         return (
-            <div className="page-container fade-in">
-                <header className="page-header">
+            <div className={PAGE}>
+                <header className={PAGE_HEADER}>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-64" />
                 </header>
-                <div className="tasks-grid">
+                <div className={TASK_GRID}>
                     <SkeletonLoader type="card" count={6} />
                 </div>
             </div>
@@ -276,7 +275,7 @@ const TaskManagement: React.FC = () => {
     })).filter(g => g.tasks.length > 0);
 
     return (
-        <div className="page-container fade-in">
+        <div className={PAGE}>
             {/* Delete Confirmation Modal */}
             <DeleteTaskModal
                 task={taskToDelete}
@@ -313,29 +312,29 @@ const TaskManagement: React.FC = () => {
                 }}
             />
 
-            <header className="page-header">
-                <div className="header-content">
+            <header className={PAGE_HEADER}>
+                <div className="flex items-center justify-between gap-6 max-md:flex-col max-md:items-start">
                     <div>
-                        <h1 className="page-title">Task Management</h1>
-                        <p className="page-subtitle">{t('tasks.subtitle', 'Create and manage household chores')}</p>
+                        <h1 className={PAGE_TITLE}>Task Management</h1>
+                        <p className={PAGE_SUBTITLE}>{t('tasks.subtitle', 'Create and manage household chores')}</p>
                     </div>
-                    <div className="header-actions" style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div className="flex flex-wrap gap-2">
                         <button
-                            className="btn btn-secondary"
+                            className={BUTTON_SECONDARY}
                             onClick={handleExport}
                             title="Export all tasks as JSON"
                         >
                             📤 Export
                         </button>
                         <button
-                            className="btn btn-secondary"
+                            className={BUTTON_SECONDARY}
                             onClick={() => setShowImportModal(true)}
                             title="Import tasks from JSON"
                         >
                             📥 Import
                         </button>
                         <button
-                            className="btn btn-primary"
+                            className={BUTTON}
                             onClick={() => {
                                 setShowAddForm(!showAddForm);
                                 if (!showAddForm) {
@@ -350,8 +349,8 @@ const TaskManagement: React.FC = () => {
             </header>
 
             {showAddForm && (
-                <div className="section glass-panel mb-xl fade-in">
-                    <h2>Add New Task</h2>
+                <div className={`${SECTION} mb-12 animate-[fadeIn_250ms_ease-out]`}>
+                    <h2 className={SECTION_TITLE}>Add New Task</h2>
                     <TaskForm
                         formData={formData}
                         onChange={(updates) => setFormData(prev => ({ ...prev, ...updates }))}
@@ -371,9 +370,9 @@ const TaskManagement: React.FC = () => {
             )}
 
             {error && (
-                <div className="empty-state" style={{ borderColor: '#ef4444' }}>
-                    <p style={{ color: '#ef4444' }}>⚠️ {error}</p>
-                    <button className="btn btn-secondary btn-sm mt-m" onClick={fetchData}>
+                <div className="empty-state border-danger!">
+                    <p role="alert" className="text-danger">⚠️ {error}</p>
+                    <button className={BUTTON_SMALL} onClick={fetchData}>
                         Retry Loading
                     </button>
                 </div>
@@ -382,9 +381,8 @@ const TaskManagement: React.FC = () => {
             {/* All Family Members section */}
             <TaskRoleGroup
                 title={t('tasks.allFamilyMembers', 'All Family Members')}
-                titleColor="#10b981"
+                tone="family"
                 titleEmoji="🏠"
-                badgeBackground="rgba(16, 185, 129, 0.2)"
                 tasks={allFamilyTasks}
                 roles={roles}
                 getScheduleInfo={getScheduleInfo}
@@ -398,9 +396,8 @@ const TaskManagement: React.FC = () => {
                 <TaskRoleGroup
                     key={role.id}
                     title={role.name}
-                    titleColor="#8b5cf6"
+                    tone="role"
                     titleEmoji="👤"
-                    badgeBackground="rgba(139, 92, 246, 0.2)"
                     tasks={roleTasks}
                     roles={roles}
                     subtitle={`${role.multiplier_value}x`}

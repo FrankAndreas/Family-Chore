@@ -6,8 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
-import '../../styles/SharedDashboard.css';
-import './Dashboard.css';
+import Modal from '../../components/Modal';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, FIELD, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, CHIP } from '../../ui';
+
+const STATS = 'mb-12 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-8';
+const SECTIONS = 'grid grid-cols-1 gap-8 lg:grid-cols-[2fr_1fr]';
 
 const AdminDashboard: React.FC = () => {
     const { t } = useTranslation();
@@ -140,22 +143,22 @@ const AdminDashboard: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="page-container fade-in">
-                <header className="page-header mb-xl">
+            <div className={PAGE}>
+                <header className={PAGE_HEADER}>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-64" />
                 </header>
-                <div className="stats-grid mb-xl">
+                <div className={STATS}>
                     <SkeletonLoader type="stat" count={4} />
                 </div>
-                <div className="dashboard-sections">
-                    <div className="section glass-card">
+                <div className={SECTIONS}>
+                    <div className={SECTION}>
                         <SkeletonLoader type="title" className="mb-4" />
                         <div className="flex flex-col gap-3">
                             <SkeletonLoader type="card" count={3} />
                         </div>
                     </div>
-                    <div className="section glass-card">
+                    <div className={SECTION}>
                         <SkeletonLoader type="title" className="mb-4" />
                         <div className="flex flex-col gap-3">
                             <SkeletonLoader type="text" count={5} />
@@ -173,56 +176,56 @@ const AdminDashboard: React.FC = () => {
     const totalCurrentPoints = users.reduce((sum, user) => sum + user.current_points, 0);
 
     return (
-        <div className="page-container fade-in">
-            <header className="page-header">
-                <h1 className="page-title">Admin Dashboard</h1>
-                <p className="page-subtitle">{t('dashboard.subtitle', 'Overview of family performance and system status')}</p>
+        <div className={PAGE}>
+            <header className={PAGE_HEADER}>
+                <h1 className={PAGE_TITLE}>Admin Dashboard</h1>
+                <p className={PAGE_SUBTITLE}>{t('dashboard.subtitle', 'Overview of family performance and system status')}</p>
             </header>
 
-            <div className="stats-grid">
-                <div className="stat-card glass-panel">
-                    <div className="stat-icon">👥</div>
-                    <div className="stat-content">
-                        <h2>Total Users</h2>
-                        <p className="stat-value">{totalUsers}</p>
+            <div className={STATS}>
+                <div className={`${CARD} flex items-center gap-8 p-8 transition-transform hover:-translate-y-1`}>
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-hover text-[2.5rem]">👥</div>
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.5px] text-muted">Total Users</h2>
+                        <p className="text-2xl font-bold text-ink">{totalUsers}</p>
                     </div>
                 </div>
-                <div className="stat-card glass-panel">
-                    <div className="stat-icon">📋</div>
-                    <div className="stat-content">
-                        <h2>Active Tasks</h2>
-                        <p className="stat-value">{totalTasks}</p>
+                <div className={`${CARD} flex items-center gap-8 p-8 transition-transform hover:-translate-y-1`}>
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-hover text-[2.5rem]">📋</div>
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.5px] text-muted">Active Tasks</h2>
+                        <p className="text-2xl font-bold text-ink">{totalTasks}</p>
                     </div>
                 </div>
-                <div className="stat-card glass-panel">
-                    <div className="stat-icon">💰</div>
-                    <div className="stat-content">
-                        <h2>Current Points</h2>
-                        <p className="stat-value">{totalCurrentPoints.toLocaleString()}</p>
+                <div className={`${CARD} flex items-center gap-8 p-8 transition-transform hover:-translate-y-1`}>
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-hover text-[2.5rem]">💰</div>
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.5px] text-muted">Current Points</h2>
+                        <p className="text-2xl font-bold text-ink">{totalCurrentPoints.toLocaleString()}</p>
                     </div>
                 </div>
-                <div className="stat-card glass-panel">
-                    <div className="stat-icon">🏆</div>
-                    <div className="stat-content">
-                        <h2>Lifetime Points</h2>
-                        <p className="stat-value">{totalPoints.toLocaleString()}</p>
+                <div className={`${CARD} flex items-center gap-8 p-8 transition-transform hover:-translate-y-1`}>
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-hover text-[2.5rem]">🏆</div>
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.5px] text-muted">Lifetime Points</h2>
+                        <p className="text-2xl font-bold text-ink">{totalPoints.toLocaleString()}</p>
                     </div>
                 </div>
             </div>
 
-            <div className="dashboard-sections">
-                <div className="section glass-panel">
-                    <h2>Top Performers</h2>
-                    <div className="leaderboard">
+            <div className={SECTIONS}>
+                <div className={SECTION}>
+                    <h2 className={SECTION_TITLE}>Top Performers</h2>
+                    <div className="flex flex-col gap-4">
                         {[...users]
                             .sort((a, b) => b.current_points - a.current_points)
                             .slice(0, 5)
                             .map((user, index) => (
-                                <div key={user.id} className="leaderboard-item">
-                                    <span className="rank">#{index + 1}</span>
-                                    <span className="name">{user.nickname}</span>
-                                    <span className="role-badge">{user.role.name}</span>
-                                    <span className="points">{user.current_points} pts</span>
+                                <div key={user.id} className="flex items-center gap-6 rounded-control border border-line bg-surface p-4 hover:bg-hover">
+                                    <span className="min-w-10 text-lg font-bold text-warning">#{index + 1}</span>
+                                    <span className="flex-1 font-semibold">{user.nickname}</span>
+                                    <span className={CHIP}>{user.role.name}</span>
+                                    <span className="font-bold text-accent-3">{user.current_points} pts</span>
                                 </div>
                             ))}
                         {users.length === 0 && (
@@ -233,23 +236,23 @@ const AdminDashboard: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="section glass-panel">
-                    <h2>Quick Actions</h2>
-                    <div className="action-buttons">
+                <div className={SECTION}>
+                    <h2 className={SECTION_TITLE}>Quick Actions</h2>
+                    <div className="flex flex-col gap-6">
                         <button
-                            className="btn btn-primary"
+                            className={BUTTON}
                             onClick={() => navigate('/admin/tasks')}
                         >
                             📋 Create Task
                         </button>
                         <button
-                            className="btn btn-secondary"
+                            className={BUTTON_SECONDARY}
                             onClick={() => navigate('/admin/users')}
                         >
                             👥 Add User
                         </button>
                         <button
-                            className="btn btn-secondary"
+                            className={BUTTON_SECONDARY}
                             onClick={handleDailyReset}
                             disabled={resetting}
                         >
@@ -260,32 +263,32 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             {reviewQueue.length > 0 && (
-                <div className="section glass-panel full-width">
-                    <h2>📸 Review Queue</h2>
-                    <div className="tasks-list">
+                <div className={`${SECTION} mt-8`}>
+                    <h2 className={SECTION_TITLE}>📸 Review Queue</h2>
+                    <div className="flex flex-col gap-6">
                         {reviewQueue.map(instance => (
-                            <div key={instance.id} className="task-item-card">
-                                <div className="task-item-content">
-                                    <h3>{instance.task?.name || `Task #${instance.task_id}`}</h3>
-                                    <p className="task-description">Completed by: {getUserName(instance.user_id)}</p>
-                                    <div className="task-meta-info" style={{ marginTop: '10px' }}>
-                                        {instance.completion_photo_url && (
-                                            <a href={instance.completion_photo_url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
+                            <div key={instance.id} className="flex items-center justify-between gap-8 rounded-control border border-line bg-surface p-8 hover:bg-hover max-md:flex-col max-md:items-stretch">
+                                <div className="flex-1">
+                                    <h3 className="mb-2 text-lg font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h3>
+                                    <p className="text-sm text-muted">Completed by: {getUserName(instance.user_id)}</p>
+                                    {instance.completion_photo_url && (
+                                        <div className="mt-2.5">
+                                            <a href={instance.completion_photo_url} target="_blank" rel="noopener noreferrer" className={`${BUTTON_SECONDARY} no-underline`}>
                                                 View Photo 🖼️
                                             </a>
-                                        )}
-                                    </div>
+                                        </div>
+                                    )}
                                 </div>
-                                <div style={{ display: 'flex', gap: '10px' }}>
+                                <div className="flex gap-2.5">
                                     <button
-                                        className="btn btn-primary"
+                                        className={BUTTON}
                                         onClick={() => handleApprove(instance.id)}
                                         disabled={reviewingId === instance.id}
                                     >
                                         ✅ Approve
                                     </button>
                                     <button
-                                        className="btn btn-danger"
+                                        className={BUTTON_DANGER}
                                         onClick={() => handleRejectClick(instance.id)}
                                         disabled={reviewingId === instance.id}
                                     >
@@ -298,8 +301,8 @@ const AdminDashboard: React.FC = () => {
                 </div>
             )}
 
-            <div className="section glass-panel full-width">
-                <h2>📜 Global Activity Log</h2>
+            <div className={`${SECTION} mt-8`}>
+                <h2 className={SECTION_TITLE}>📜 Global Activity Log</h2>
 
                 {/* Filters */}
                 <div className="filters-bar">
@@ -378,19 +381,19 @@ const AdminDashboard: React.FC = () => {
                                 </table>
                             </div>
                             {totalPages > 1 && (
-                                <div className="pagination-bar">
+                                <div className="mt-4 flex items-center justify-center gap-4">
                                     <button
-                                        className="btn btn-secondary"
+                                        className={BUTTON_SECONDARY}
                                         onClick={() => setTxPage(p => p - 1)}
                                         disabled={txPage === 0}
                                     >
                                         ← Prev
                                     </button>
-                                    <span className="pagination-info">
+                                    <span className="min-w-16 text-center text-sm text-muted">
                                         {txPage + 1} / {totalPages}
                                     </span>
                                     <button
-                                        className="btn btn-secondary"
+                                        className={BUTTON_SECONDARY}
                                         onClick={() => setTxPage(p => p + 1)}
                                         disabled={txPage >= totalPages - 1}
                                     >
@@ -404,38 +407,33 @@ const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Rejection Reason Modal */}
-            {rejectModal && rejectModal.show && (
-                <div className="modal-overlay" onClick={() => setRejectModal(null)}>
-                    <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
-                        <h2>Reject Task</h2>
-                        <p>Please provide a reason for rejecting this task:</p>
-                        <textarea
-                            value={rejectReason}
-                            onChange={(e) => setRejectReason(e.target.value)}
-                            placeholder="Reason for rejection (optional)"
-                            rows={3}
-                            className="filter-input"
-                            style={{ width: '100%', marginBottom: '16px' }}
-                        />
-                        <div className="modal-actions" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                            <button
-                                className="btn btn-secondary"
-                                onClick={() => setRejectModal(null)}
-                                disabled={reviewingId !== null}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="btn btn-danger"
-                                onClick={handleRejectConfirm}
-                                disabled={reviewingId !== null}
-                            >
-                                {reviewingId !== null ? 'Rejecting...' : 'Confirm Rejection'}
-                            </button>
-                        </div>
-                    </div>
+            <Modal isOpen={!!rejectModal?.show} onClose={() => setRejectModal(null)} title="Reject Task" size="small">
+                <label htmlFor="rejectReason" className="mb-3 block">Please provide a reason for rejecting this task:</label>
+                <textarea
+                    id="rejectReason"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Reason for rejection (optional)"
+                    rows={3}
+                    className={`${FIELD} mb-4`}
+                />
+                <div className="flex justify-end gap-2.5">
+                    <button
+                        className={BUTTON_SECONDARY}
+                        onClick={() => setRejectModal(null)}
+                        disabled={reviewingId !== null}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        className={BUTTON_DANGER}
+                        onClick={handleRejectConfirm}
+                        disabled={reviewingId !== null}
+                    >
+                        {reviewingId !== null ? 'Rejecting...' : 'Confirm Rejection'}
+                    </button>
                 </div>
-            )}
+            </Modal>
         </div>
     );
 };

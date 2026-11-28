@@ -5,8 +5,10 @@ import type { User, Role } from '../../types';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
-import '../../styles/SharedDashboard.css';
-import './Dashboard.css';
+import Modal from '../../components/Modal';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, CARD, CHIP, ERROR_BOX, FIELD, LABEL, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE } from '../../ui';
+
+const USERS = 'grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-8 max-md:grid-cols-1';
 
 const UserManagement: React.FC = () => {
     const { t } = useTranslation();
@@ -140,12 +142,12 @@ const UserManagement: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="page-container fade-in">
-                <header className="page-header">
+            <div className={PAGE}>
+                <header className={PAGE_HEADER}>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-64" />
                 </header>
-                <div className="users-grid">
+                <div className={USERS}>
                     <SkeletonLoader type="card" count={4} />
                 </div>
             </div>
@@ -153,51 +155,39 @@ const UserManagement: React.FC = () => {
     }
 
     return (
-        <div className="page-container fade-in">
-            <header className="page-header">
-                <div className="header-content">
-                    <div>
-                        <h1 className="page-title">User Management</h1>
-                        <p className="page-subtitle">{t('users.subtitle', 'Manage family members and their roles')}</p>
-                    </div>
-                </div>
+        <div className={PAGE}>
+            <header className={PAGE_HEADER}>
+                <h1 className={PAGE_TITLE}>User Management</h1>
+                <p className={PAGE_SUBTITLE}>{t('users.subtitle', 'Manage family members and their roles')}</p>
             </header>
 
-            <p className="text-secondary mb-3">{t('users.fromHub')}</p>
+            <p className="mb-3 text-muted">{t('users.fromHub')}</p>
 
-            <div className="users-grid">
+            <div className={USERS}>
                 {users.map(user => (
-                    <div key={user.id} className="user-card glass-panel">
-                        <div className="user-card-header">
-                            <div className="user-avatar-large">{user.nickname[0]}</div>
-                            <div className="user-details">
-                                <h2>{user.nickname}</h2>
-                                <span className="role-badge">{user.role?.name || 'Unknown Role'}</span>
+                    <div key={user.id} className={`${CARD} p-8 transition-transform hover:-translate-y-1`}>
+                        <div className="mb-8 flex items-center gap-6 border-b border-line pb-6">
+                            <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full bg-[image:var(--primary-gradient)] text-2xl font-bold text-on-accent shadow-card">{user.nickname[0]}</div>
+                            <div>
+                                <h2 className="mb-2 text-xl font-bold">{user.nickname}</h2>
+                                <span className={CHIP}>{user.role?.name || 'Unknown Role'}</span>
                             </div>
                         </div>
-                        <div className="user-stats">
-                            <div className="stat-item">
-                                <span className="label">Current Points</span>
-                                <span className="value">{user.current_points}</span>
-                            </div>
-                            <div className="stat-item">
-                                <span className="label">Lifetime Points</span>
-                                <span className="value">{user.lifetime_points}</span>
-                            </div>
+                        <div className="grid grid-cols-2 gap-6">
+                            {([['Current Points', user.current_points], ['Lifetime Points', user.lifetime_points]] as const).map(([label, value]) => (
+                                <div key={label} className="flex flex-col items-center rounded-control bg-surface p-6">
+                                    <span className="mb-1 text-xs text-muted">{label}</span>
+                                    <span className="text-lg font-bold text-ink">{value}</span>
+                                </div>
+                            ))}
                         </div>
-                        <div className="user-card-actions" style={{ marginTop: '1rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                        <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
                             {user.role?.name !== ADMIN_ROLE_NAME && (
-                                <button
-                                    className="btn btn-secondary btn-sm"
-                                    onClick={() => handleEditClick(user)}
-                                >
+                                <button className={BUTTON_SMALL} onClick={() => handleEditClick(user)}>
                                     Edit
                                 </button>
                             )}
-                            <button
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => setSelectedUserForPenalty(user)}
-                            >
+                            <button className={BUTTON_SMALL} onClick={() => setSelectedUserForPenalty(user)}>
                                 Deduct Points
                             </button>
                         </div>
@@ -206,14 +196,14 @@ const UserManagement: React.FC = () => {
             </div>
 
             {removed.length > 0 && (
-                <section className="section glass-panel mt-3">
-                    <h2>{t('users.removedTitle')}</h2>
-                    <p className="text-secondary mb-3">{t('users.removedHint')}</p>
+                <section className={`${SECTION} mt-8`}>
+                    <h2 className={SECTION_TITLE}>{t('users.removedTitle')}</h2>
+                    <p className="mb-3 text-muted">{t('users.removedHint')}</p>
                     <ul>
                         {removed.map(user => (
-                            <li key={user.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0' }}>
+                            <li key={user.id} className="flex items-center justify-between gap-4 py-2">
                                 <span>{user.nickname} ({user.current_points} pts)</span>
-                                <button className="btn btn-secondary btn-sm" onClick={() => setSelectedUserForDelete(user)}>
+                                <button className={BUTTON_SMALL} onClick={() => setSelectedUserForDelete(user)}>
                                     {t('users.deleteData', { name: user.nickname })}
                                 </button>
                             </li>
@@ -222,139 +212,110 @@ const UserManagement: React.FC = () => {
                 </section>
             )}
 
-            {/* Penalty Modal */}
-            {selectedUserForPenalty && (
-                <div className="modal-overlay fade-in" onClick={() => setSelectedUserForPenalty(null)}>
-                    <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2>Deduct Points</h2>
-                            <button className="close-btn" onClick={() => setSelectedUserForPenalty(null)} aria-label="Close modal">×</button>
-                        </div>
+            <Modal isOpen={!!selectedUserForPenalty} onClose={() => setSelectedUserForPenalty(null)} title="Deduct Points" size="small">
+                {selectedUserForPenalty && (
+                    <>
+                        <p className="mb-6 text-muted">
+                            Deducting points from <strong className="text-ink">{selectedUserForPenalty.nickname}</strong>.
+                            Current balance: <strong className="text-ink">{selectedUserForPenalty.current_points}</strong> pts.
+                        </p>
 
-                        <div className="modal-body">
-                            <p style={{ marginBottom: '1.5rem', color: 'var(--text-secondary)' }}>
-                                Deducting points from <strong>{selectedUserForPenalty.nickname}</strong>.
-                                Current balance: <strong>{selectedUserForPenalty.current_points}</strong> pts.
-                            </p>
-
-                            <form onSubmit={handlePenalize} className="form-grid">
-                                <div className="form-group">
-                                    <label htmlFor="penaltyPoints">Points to Deduct</label>
-                                    <input
-                                        id="penaltyPoints"
-                                        type="number"
-                                        value={penaltyPoints}
-                                        onChange={(e) => setPenaltyPoints(e.target.value ? Number(e.target.value) : '')}
-                                        required
-                                        min="1"
-                                        placeholder="e.g. 50"
-                                    />
-                                </div>
-                                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                                    <label htmlFor="penaltyReason">Reason</label>
-                                    <input
-                                        id="penaltyReason"
-                                        type="text"
-                                        value={penaltyReason}
-                                        onChange={(e) => setPenaltyReason(e.target.value)}
-                                        required
-                                        placeholder="e.g. Missed taking out the trash"
-                                    />
-                                </div>
-
-                                {penaltyError && <div className="error-message" style={{ gridColumn: '1 / -1' }}>{penaltyError}</div>}
-
-                                <div className="form-actions" style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
-                                    <button type="button" className="btn btn-secondary" onClick={() => setSelectedUserForPenalty(null)}>
-                                        Cancel
-                                    </button>
-                                    <button type="submit" className="btn btn-primary" style={{ background: 'linear-gradient(135deg, #be123c 0%, #b45309 100%)', border: 'none', color: '#fff' }}>
-                                        Deduct {penaltyPoints || 0} Points
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            )}
-            {/* Edit User Modal */}
-            {selectedUserForEdit && (
-                <div className="modal-overlay fade-in" onClick={() => setSelectedUserForEdit(null)}>
-                    <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2>Edit User: {selectedUserForEdit.nickname}</h2>
-                            <button className="close-btn" onClick={() => setSelectedUserForEdit(null)} aria-label="Close modal">×</button>
-                        </div>
-
-                        <div className="modal-body">
-                            <form onSubmit={handleUpdateUser} className="form-grid">
-                                <div className="form-group">
-                                    <label htmlFor="editUserRole">Role</label>
-                                    <select
-                                        id="editUserRole"
-                                        value={editRoleId}
-                                        onChange={(e) => setEditRoleId(Number(e.target.value))}
-                                    >
-                                        {gameRoles.map(role => (
-                                            <option key={role.id} value={role.id}>
-                                                {role.name} (x{role.multiplier_value})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                {editError && <div className="error-message" style={{ gridColumn: '1 / -1' }}>{editError}</div>}
-
-                                <div className="form-actions" style={{ gridColumn: '1 / -1', marginTop: '1rem' }}>
-                                    <button type="button" className="btn btn-secondary" onClick={() => setSelectedUserForEdit(null)}>
-                                        Cancel
-                                    </button>
-                                    <button type="submit" className="btn btn-primary">
-                                        Save Changes
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Delete Confirmation Modal */}
-            {selectedUserForDelete && (
-                <div className="modal-overlay fade-in" onClick={() => setSelectedUserForDelete(null)}>
-                    <div className="modal-content glass-panel" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2 style={{ color: '#1a1a2e' }}>Delete User</h2>
-                            <button className="close-btn" onClick={() => setSelectedUserForDelete(null)} aria-label="Close modal">×</button>
-                        </div>
-                        <div className="modal-body">
-                            <div className="alert-box" style={{
-                                backgroundColor: 'rgba(245, 101, 101, 0.1)',
-                                padding: '1.25rem',
-                                borderRadius: 'var(--radius-md)',
-                                marginBottom: '1.5rem',
-                                border: '1px solid rgba(245, 101, 101, 0.3)'
-                            }}>
-                                <strong style={{ color: '#c53030', display: 'block', marginBottom: '0.5rem', fontSize: '1.1rem' }}>Warning: Permanent Action</strong>
-                                <p style={{ color: '#333', lineHeight: '1.5' }}>
-                                    Are you sure you want to delete <strong style={{ color: '#1a1a2e' }}>{selectedUserForDelete.nickname}</strong>?
-                                    This will permanently remove their profile, assigned tasks, and entire transaction history.
-                                </p>
+                        <form onSubmit={handlePenalize} className="flex flex-col gap-6">
+                            <div>
+                                <label className={LABEL} htmlFor="penaltyPoints">Points to Deduct</label>
+                                <input
+                                    id="penaltyPoints"
+                                    type="number"
+                                    className={FIELD}
+                                    value={penaltyPoints}
+                                    onChange={(e) => setPenaltyPoints(e.target.value ? Number(e.target.value) : '')}
+                                    required
+                                    min="1"
+                                    placeholder="e.g. 50"
+                                />
+                            </div>
+                            <div>
+                                <label className={LABEL} htmlFor="penaltyReason">Reason</label>
+                                <input
+                                    id="penaltyReason"
+                                    type="text"
+                                    className={FIELD}
+                                    value={penaltyReason}
+                                    onChange={(e) => setPenaltyReason(e.target.value)}
+                                    required
+                                    placeholder="e.g. Missed taking out the trash"
+                                />
                             </div>
 
-                            {deleteError && <div className="error-message">{deleteError}</div>}
+                            {penaltyError && <div role="alert" className={ERROR_BOX}>{penaltyError}</div>}
 
-                            <div className="form-actions space-between" style={{ marginTop: '2rem' }}>
-                                <button className="btn btn-secondary" onClick={() => setSelectedUserForDelete(null)}>
+                            <div className="mt-4 flex justify-end gap-3">
+                                <button type="button" className={BUTTON_SECONDARY} onClick={() => setSelectedUserForPenalty(null)}>
                                     Cancel
                                 </button>
-                                <button className="btn btn-primary" style={{ backgroundColor: '#e53e3e', border: 'none', color: '#fff' }} onClick={handleDeleteUser}>
-                                    Yes, Delete User
+                                <button type="submit" className={BUTTON_DANGER}>
+                                    Deduct {penaltyPoints || 0} Points
                                 </button>
                             </div>
-                        </div>
+                        </form>
+                    </>
+                )}
+            </Modal>
+
+            <Modal isOpen={!!selectedUserForEdit} onClose={() => setSelectedUserForEdit(null)} title={`Edit User: ${selectedUserForEdit?.nickname ?? ''}`} size="small">
+                <form onSubmit={handleUpdateUser} className="flex flex-col gap-6">
+                    <div>
+                        <label className={LABEL} htmlFor="editUserRole">Role</label>
+                        <select
+                            id="editUserRole"
+                            className={FIELD}
+                            value={editRoleId}
+                            onChange={(e) => setEditRoleId(Number(e.target.value))}
+                        >
+                            {gameRoles.map(role => (
+                                <option key={role.id} value={role.id} className={OPTION}>
+                                    {role.name} (x{role.multiplier_value})
+                                </option>
+                            ))}
+                        </select>
                     </div>
-                </div>
-            )}
+                    {editError && <div role="alert" className={ERROR_BOX}>{editError}</div>}
+
+                    <div className="mt-4 flex justify-end gap-3">
+                        <button type="button" className={BUTTON_SECONDARY} onClick={() => setSelectedUserForEdit(null)}>
+                            Cancel
+                        </button>
+                        <button type="submit" className={BUTTON}>
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal isOpen={!!selectedUserForDelete} onClose={() => setSelectedUserForDelete(null)} title="Delete User" size="small">
+                {selectedUserForDelete && (
+                    <>
+                        <div className="mb-6 rounded-control border border-danger/40 bg-danger/10 p-5">
+                            <strong className="mb-2 block text-lg text-danger">Warning: Permanent Action</strong>
+                            <p className="leading-normal text-ink">
+                                Are you sure you want to delete <strong>{selectedUserForDelete.nickname}</strong>?
+                                This will permanently remove their profile, assigned tasks, and entire transaction history.
+                            </p>
+                        </div>
+
+                        {deleteError && <div role="alert" className={ERROR_BOX}>{deleteError}</div>}
+
+                        <div className="mt-8 flex justify-between gap-3">
+                            <button className={BUTTON_SECONDARY} onClick={() => setSelectedUserForDelete(null)}>
+                                Cancel
+                            </button>
+                            <button className={BUTTON_DANGER} onClick={handleDeleteUser}>
+                                Yes, Delete User
+                            </button>
+                        </div>
+                    </>
+                )}
+            </Modal>
         </div>
     );
 };

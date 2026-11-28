@@ -1,6 +1,16 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Role } from '../types';
+import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD, OPTION } from '../ui';
+
+// Three columns, two on a tablet, one on a phone (was Dashboard.css's .form-grid)
+// Mobile first, so no two width variants compete: one column, two from 481px, three from 768px
+const GRID = 'grid grid-cols-1 items-start gap-8 min-[481px]:grid-cols-2 md:grid-cols-3';
+const GROUP = 'flex flex-col gap-2';
+const LABEL = 'text-sm font-semibold text-ink';
+// The field; a field with an error gets the danger border (important: RewardHub.css's .form-group input rule leaks in
+// once the reward page was opened, until part 5)
+const field = (error?: string) => (error ? `${FIELD} border-danger!` : FIELD);
 
 export interface TaskFormData {
     name: string;
@@ -127,14 +137,14 @@ const TaskForm: React.FC<TaskFormProps> = ({
     ];
 
     return (
-        <form onSubmit={handleSubmit} className="form-grid task-form">
-            <div className="form-group">
-                <label htmlFor="taskName">{t('tasks.fields.name')}</label>
+        <form onSubmit={handleSubmit} className={GRID}>
+            <div className={GROUP}>
+                <label className={LABEL} htmlFor="taskName">{t('tasks.fields.name')}</label>
                 <input
                     id="taskName"
                     type="text"
                     value={formData.name}
-                    className={nameError ? 'border-danger!' : ''}
+                    className={field(nameError)}
                     onChange={(e) => {
                         onChange({ name: e.target.value });
                         if (nameError) setNameError('');
@@ -145,13 +155,13 @@ const TaskForm: React.FC<TaskFormProps> = ({
                 />
                 {nameError && <small className="mt-1 block text-danger!">{nameError}</small>}
             </div>
-            <div className="form-group">
-                <label htmlFor="taskDescription">{t('tasks.fields.description')}</label>
+            <div className={GROUP}>
+                <label className={LABEL} htmlFor="taskDescription">{t('tasks.fields.description')}</label>
                 <input
                     id="taskDescription"
                     type="text"
                     value={formData.description}
-                    className={descError ? 'border-danger!' : ''}
+                    className={field(descError)}
                     onChange={(e) => {
                         onChange({ description: e.target.value });
                         if (descError) setDescError('');
@@ -162,13 +172,13 @@ const TaskForm: React.FC<TaskFormProps> = ({
                 />
                 {descError && <small className="mt-1 block text-danger!">{descError}</small>}
             </div>
-            <div className="form-group">
-                <label htmlFor="taskBasePoints">{t('tasks.fields.basePoints')}</label>
+            <div className={GROUP}>
+                <label className={LABEL} htmlFor="taskBasePoints">{t('tasks.fields.basePoints')}</label>
                 <input
                     id="taskBasePoints"
                     type="number"
                     value={formData.basePoints}
-                    className={pointsError ? 'border-danger!' : ''}
+                    className={field(pointsError)}
                     onChange={(e) => {
                         onChange({ basePoints: Number(e.target.value) });
                         if (pointsError) setPointsError('');
@@ -180,27 +190,28 @@ const TaskForm: React.FC<TaskFormProps> = ({
                 />
                 {pointsError && <small className="mt-1 block text-danger!">{pointsError}</small>}
             </div>
-            <div className="form-group">
-                <label htmlFor="taskAssignedTo">{t('tasks.fields.assignedTo')}</label>
+            <div className={GROUP}>
+                <label className={LABEL} htmlFor="taskAssignedTo">{t('tasks.fields.assignedTo')}</label>
                 <select
                     id="taskAssignedTo"
+                    className={FIELD}
                     value={formData.assignedRoleId || 0}
                     onChange={(e) => {
                         const value = Number(e.target.value);
                         onChange({ assignedRoleId: value === 0 ? 0 : value });
                     }}
                 >
-                    <option value={0}>🏠 {t('tasks.assignedToAll')}</option>
+                    <option className={OPTION} value={0}>🏠 {t('tasks.assignedToAll')}</option>
                     {roles.map(role => (
-                        <option key={role.id} value={role.id}>
+                        <option className={OPTION} key={role.id} value={role.id}>
                             {role.name}
                         </option>
                     ))}
                 </select>
                 <small className="text-xs text-muted">{t('tasks.assignedToHint')}</small>
             </div>
-            <div className="form-group">
-                <label htmlFor="taskScheduleType">{t('tasks.fields.scheduleType')}</label>
+            <div className={GROUP}>
+                <label className={LABEL} htmlFor="taskScheduleType">{t('tasks.fields.scheduleType')}</label>
                 <select
                     id="taskScheduleType"
                     value={formData.scheduleType}
@@ -216,13 +227,13 @@ const TaskForm: React.FC<TaskFormProps> = ({
                         }
                         onChange(updates);
                     }}
-                    className="schedule-select"
+                    className={FIELD}
                 >
-                    <option value="daily">📅 {t('tasks.scheduleTypes.daily')}</option>
-                    <option value="weekly">📆 {t('tasks.scheduleTypes.weekly')}</option>
-                    <option value="recurring">🔄 {t('tasks.scheduleTypes.recurring')}</option>
+                    <option className={OPTION} value="daily">📅 {t('tasks.scheduleTypes.daily')}</option>
+                    <option className={OPTION} value="weekly">📆 {t('tasks.scheduleTypes.weekly')}</option>
+                    <option className={OPTION} value="recurring">🔄 {t('tasks.scheduleTypes.recurring')}</option>
                 </select>
-                <small className="mt-1 block text-xs text-muted">
+                <small className="text-xs text-muted">
                     {formData.scheduleType === 'daily' && `⏰ ${t('tasks.scheduleInfo.daily')}`}
                     {formData.scheduleType === 'weekly' && `🗓️ ${t('tasks.scheduleInfo.weekly')}`}
                     {formData.scheduleType === 'recurring' && `⏳ ${t('tasks.scheduleInfo.recurring')}`}
@@ -236,13 +247,13 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     </h4>
 
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="form-group m-0!">
-                            <label htmlFor="taskMinDays">{t('tasks.fields.minDays')} ⏱️</label>
+                        <div className={GROUP}>
+                            <label className={LABEL} htmlFor="taskMinDays">{t('tasks.fields.minDays')} ⏱️</label>
                             <input
                                 id="taskMinDays"
                                 type="number"
                                 value={formData.recurrenceMinDays}
-                                className={minDaysError ? 'border-danger!' : ''}
+                                className={field(minDaysError)}
                                 onChange={(e) => {
                                     const val = Number(e.target.value);
                                     const updates: Partial<TaskFormData> = { recurrenceMinDays: val };
@@ -265,10 +276,11 @@ const TaskForm: React.FC<TaskFormProps> = ({
                             </small>
                         </div>
 
-                        <div className="form-group m-0!">
-                            <label htmlFor="taskMaxDays">{t('tasks.fields.maxDays')} ⌛</label>
+                        <div className={GROUP}>
+                            <label className={LABEL} htmlFor="taskMaxDays">{t('tasks.fields.maxDays')} ⌛</label>
                             <input
                                 id="taskMaxDays"
+                                className={FIELD}
                                 type="number"
                                 value={formData.recurrenceMaxDays}
                                 onChange={(e) => {
@@ -291,14 +303,15 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     </div>
                 </div>
             ) : (
-                <div className="form-group">
-                    <label htmlFor="taskDueTime">
+                <div className={GROUP}>
+                    <label className={LABEL} htmlFor="taskDueTime">
                         {formData.scheduleType === 'daily' ? t('tasks.fields.dueTime') : t('tasks.fields.dueDay')}
                     </label>
                     {formData.scheduleType === 'daily' ? (
                         <input
                             id="taskDueTime"
                             type="time"
+                            className={FIELD}
                             value={formData.defaultDueTime}
                             onChange={(e) => onChange({ defaultDueTime: e.target.value })}
                             required
@@ -306,12 +319,13 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     ) : (
                         <select
                             id="taskDueTime"
+                            className={FIELD}
                             value={formData.defaultDueTime}
                             onChange={(e) => onChange({ defaultDueTime: e.target.value })}
                             required
                         >
                             {WEEKDAY_OPTIONS.map(({ value, label }) => (
-                                <option key={value} value={value}>{label}</option>
+                                <option className={OPTION} key={value} value={value}>{label}</option>
                             ))}
                         </select>
                     )}
@@ -321,18 +335,18 @@ const TaskForm: React.FC<TaskFormProps> = ({
                 </div>
             )}
 
-            <div className="form-actions col-span-full">
+            <div className="col-span-full flex gap-3">
                 {onCancel && (
-                    <button type="button" className="btn btn-secondary" onClick={onCancel}>
+                    <button type="button" className={BUTTON_SECONDARY} onClick={onCancel}>
                         {t('common.cancel')}
                     </button>
                 )}
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button type="submit" className={BUTTON} disabled={submitting}>
                     {submitting ? t('tasks.saving') : (submitButtonText ?? t('tasks.createTask'))}
                 </button>
             </div>
 
-            {error && <div className="error-message col-span-full">{error}</div>}
+            {error && <div role="alert" className={`${ERROR_BOX} col-span-full`}>{error}</div>}
         </form>
     );
 };

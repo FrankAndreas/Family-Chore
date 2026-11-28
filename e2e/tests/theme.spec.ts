@@ -37,3 +37,24 @@ test('Tailwind spacing utilities take effect', async ({ page, request }) => {
     await expect(spaced).toBeVisible();
     await expect.poll(() => spaced.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
 });
+
+// The history filters and badges are shared by the child dashboard and the family dashboard; their rules lived in the
+// admin pages' CSS, which only loads once an admin page was opened (lazy chunks), so a child's page had them unstyled
+test('a child page opened directly styles its badges and filters', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    const bonus = page.getByText(/Daily Bonus Available/);
+    await expect(bonus).toBeVisible();
+    await expect.poll(() => bonus.evaluate(e => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await page.getByRole('button', { name: /History/ }).click();
+    const search = page.getByPlaceholder(/Search description/);
+    await expect(search).toBeVisible();
+    const strong = await page.evaluate(() => {
+        const probe = document.createElement('div');
+        probe.style.color = 'var(--fh-line-strong)';
+        document.body.append(probe);
+        const value = getComputedStyle(probe).color;
+        probe.remove();
+        return value;
+    });
+    await expect.poll(() => search.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(strong);
+});
