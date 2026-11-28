@@ -2,7 +2,7 @@ import React, { useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../context/UserContext';
-import './NotFoundPage.css';
+import { BUTTON } from '../ui';
 
 const NotFoundPage: React.FC = () => {
     const { t } = useTranslation();
@@ -20,15 +20,15 @@ const NotFoundPage: React.FC = () => {
     };
 
     return (
-        <main className="page-container fade-in not-found-page">
-            <div className="glass-panel not-found-content">
-                <div className="not-found-icon" aria-hidden="true">🗺️</div>
+        <main className="page-container fade-in flex min-h-[80vh] items-center justify-center">
+            <div className="glass-panel w-full max-w-[500px] px-8 py-12 text-center">
+                <div className="mb-8 animate-[float_3s_ease-in-out_infinite] text-[5rem]" aria-hidden="true">🗺️</div>
                 <h1 className="page-title">{t('common.not_found_title', '404 - Page Not Found')}</h1>
                 <p className="page-subtitle">
                     {t('common.not_found_desc', "Oops! It looks like you've wandered off the map. This page doesn't exist.")}
                 </p>
-                <div style={{ marginTop: '30px' }}>
-                    <button className="btn btn-primary" onClick={goHome}>
+                <div className="mt-8">
+                    <button className={BUTTON} onClick={goHome}>
                         {t('common.back_to_home', 'Take Me Home 🏠')}
                     </button>
                 </div>

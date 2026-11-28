@@ -7,7 +7,7 @@ import { login, newPerson } from './helpers';
 async function noViolations(page: Page, state: string) {
     // Loaded: the page's heading is there and the skeletons are gone
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await expect(page.getByTestId('skeleton-loader')).toHaveCount(0);
     // Cards that slide or fade in: measured once they're there (a spinner or a pulsing dot runs for ever, not waited for)
     await page.waitForFunction(() => document.getAnimations().every(a =>
         a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
@@ -51,10 +51,97 @@ test('an unknown address', async ({ page, request }) => {
 test('the page and the tab shown are said', async ({ page, request }, info) => {
     test.skip(info.project.name === 'phone', 'the phone menu is a drawer');
     await login(page, await newPerson(request, 'PARENT'), '/admin/users');
-    await expect(page.locator('.nav-item[aria-current="page"]')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Main Navigation' }).locator('[aria-current="page"]')).toHaveCount(1);
     await page.goto('/family-dashboard');
     const rewards = page.getByRole('button', { name: /Rewards/ });
     await rewards.click();
     await expect(rewards).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: /Tasks/ }).first()).toHaveAttribute('aria-pressed', 'false');
+});
+
+// A dialog is readable (its panel was 95 % white with the page's light text), keeps the focus inside and closes with
+// Escape (themes 2026-11-28, family-chore part 2)
+test('a dialog', async ({ page, request }) => {
+    const errors = await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await page.getByRole('button', { name: /Import/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Tasks' });
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
+// The delete-task question in its dialog is readable (its text was a fixed dark grey)
+test('the delete-task dialog', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const created = await request.post('http://localhost:8160/tasks/', {
+        headers: { Authorization: `Bearer ${parent.token}` },
+        data: { name: 'Plant giessen', description: 'Die Pflanzen im Wohnzimmer', base_points: 5, schedule_type: 'daily', default_due_time: '08:00' },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await login(page, parent, '/admin/tasks');
+    await page.getByTitle('Delete Task').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});
+
+// The phone menu: opens over the page (readable, nearly solid), takes you to a page and closes again
+test('the phone menu', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'phone', 'the drawer is the phone layout');
+    const errors = await login(page, await newPerson(request, 'PARENT'), '/admin');
+    const menu = page.getByRole('navigation', { name: 'Main Navigation' });
+    await expect(menu).toBeHidden();
+    // The closed bar spans the screen, and the skip link stays out of sight until focused
+    const bar = await page.locator('aside').boundingBox();
+    expect(bar!.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+    const skip = await page.getByRole('link', { name: /Skip to main content/ }).boundingBox();
+    expect(skip!.y + skip!.height).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Toggle menu' }).click();
+    await expect(menu).toBeVisible();
+    const drawer = page.locator('aside');
+    const alpha = await drawer.evaluate(e => {
+        const m = getComputedStyle(e).backgroundColor.match(/rgba?\(([^)]+)\)/);
+        const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : [];
+        return parts.length === 4 ? Number(parts[3]) : 1;
+    });
+    expect(alpha).toBeGreaterThanOrEqual(0.9);
+    await menu.getByRole('button', { name: /Settings/ }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(menu).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+});
+
+// The analytics figures keep their coloured edge (the old unlayered .glass-card rule won over the utilities)
+test('the stat cards keep their coloured edge', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    await login(page, await newPerson(request, 'PARENT'), '/admin/analytics');
+    const card = page.getByText('Tasks This Week').locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await expect(card).toBeVisible();
+    await expect.poll(() => card.evaluate(e => getComputedStyle(e).borderLeftWidth)).toBe('4px');
+});
+
+// On a phone the notification panel stays on the screen inside the open drawer
+test('the notification panel fits a phone', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'phone');
+    await login(page, await newPerson(request, 'PARENT'), '/admin');
+    await page.getByRole('button', { name: 'Toggle menu' }).click();
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    const panel = await page.getByRole('menu', { name: 'Notifications menu' }).boundingBox();
+    expect(panel!.x).toBeGreaterThanOrEqual(0);
+    expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });

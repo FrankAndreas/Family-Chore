@@ -14,7 +14,6 @@ import type { User } from './types';
 import i18n from './i18n';
 import { getMe, goToHubLogout, renewsAtHub } from './api';
 import { ADMIN_ROLE_NAME } from './constants';
-import './App.css';
 import './index.css';
 
 // Route-level code-splitting: each page loads as a separate JS chunk on first navigation.

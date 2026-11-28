@@ -264,7 +264,7 @@ const RewardHub: React.FC = () => {
                 title={t('common.confirm', 'Confirm Action')}
             >
                 <div>
-                    <p style={{ color: '#333' }}>
+                    <p className="text-ink">
                         {t('rewards.confirm_delete', `Are you sure you want to delete ${rewardToDelete?.name}? This will remove it as a goal for anyone tracking it.`)}
                     </p>
                     <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'flex-end' }}>
@@ -272,8 +272,7 @@ const RewardHub: React.FC = () => {
                             {t('common.cancel', 'Cancel')}
                         </button>
                         <button
-                            className="btn"
-                            style={{ backgroundColor: '#ef4444', color: 'white' }}
+                            className="btn bg-danger text-page"
                             onClick={async () => {
                                 if (!rewardToDelete) return;
                                 try {

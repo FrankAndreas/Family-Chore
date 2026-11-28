@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
 const indexCss = read('index.css');
 const sharedCss = read('styles/SharedDashboard.css');
-const layoutCss = read('layouts/DashboardLayout.css');
-const appCss = read('App.css');
+const layoutSource = read('layouts/DashboardLayout.tsx');
 const toastSource = read('components/ui/Toast.tsx');
 const toastContainerSource = read('components/ui/ToastContainer.tsx');
+const rewardHubSource = read('pages/user/RewardHub.tsx');
 
 // The move to the family look (themes 2026-11-28, family-chore part 1): traps the next parts would build on
 const PALETTE = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring)-(?:slate|gray|red|green|blue|yellow|amber|emerald)-\d{2,3}(?:\/\d+)?(?![\w-])/;
@@ -32,11 +32,13 @@ describe('the old CSS next to Tailwind and the theme', () => {
     });
 
     it('draws the titles with a text gradient readable on the page (the button gradient is too dark: <3:1)', () => {
-        for (const css of [sharedCss, layoutCss, appCss]) {
+        for (const css of [sharedCss]) {
             for (const rule of css.match(/\.(page|app)-title\s*\{[^}]*\}/g) ?? []) {
                 expect(rule).not.toContain('var(--primary-gradient)');
             }
         }
+        // The sidebar's title (Tailwind since part 2) uses it too
+        expect(layoutSource).toContain('bg-[image:var(--title-gradient)]');
         expect(indexCss).toMatch(/--title-gradient:\s*linear-gradient\([^;]*var\(--fh-accent-3\)[^;]*var\(--fh-accent-2\)/);
     });
 
@@ -45,5 +47,13 @@ describe('the old CSS next to Tailwind and the theme', () => {
         expect(toastContainerSource).not.toMatch(PALETTE);
         // The close button has a name
         expect(toastSource).toMatch(/aria-label=/);
+    });
+});
+
+
+describe('dialog contents on the dark dialog (part 2)', () => {
+    it('no fixed dark text or fixed red buttons left in the reward hub\'s dialogs', () => {
+        expect(rewardHubSource).not.toMatch(/color:\s*'#333'/);
+        expect(rewardHubSource).not.toMatch(/backgroundColor:\s*'#ef4444'/);
     });
 });

@@ -3,7 +3,6 @@ import Modal from './Modal';
 import type { TaskImportItem, ImportResult } from '../api';
 import { importTasks } from '../api';
 import { useToast } from '../context/ToastContext';
-import './Modal.css';
 
 interface ImportTasksModalProps {
     isOpen: boolean;

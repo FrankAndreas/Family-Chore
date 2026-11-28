@@ -83,13 +83,17 @@
 
 
 /* Glassmorphism Card */
-.glass-card {
-  background: var(--bg-card);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--border-color);
-  border-radius: var(--app-radius-lg);
-  padding: var(--spacing-md);
-  transition: all var(--transition-base);
+/* In the components layer (as the theme's own .glass-card), so Tailwind utilities on a card (border-l-4, p-12, ...)
+   win over it; the pages' unlayered rules still do too */
+@layer components {
+  .glass-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-color);
+    border-radius: var(--app-radius-lg);
+    padding: var(--spacing-md);
+    transition: all var(--transition-base);
+  }
 }
 
 /* Button Styles */
@@ -366,4 +370,108 @@
 /* The same for an h3 that looked like an h4 */
 .heading-h4 {
   font-size: 1em;
+}
+
+
+/* From App.css (themes 2026-11-28, family-chore part 2): still used by pages until they move to Tailwind (parts 3-5) */
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.user-name {
+  font-weight: 600;
+  font-size: var(--font-size-base);
+}
+
+.user-points {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  background: var(--success-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .header-content {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Animations used by Tailwind classes (animate-[name_...]) */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes stat-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-slide-up {
+  from {
+    transform: translateY(50px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* The offline dot in the sidebar: it pulses (online stays steady) */
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }

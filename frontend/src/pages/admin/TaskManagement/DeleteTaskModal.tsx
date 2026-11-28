@@ -18,13 +18,13 @@ export default function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTask
             title={t('tasks.confirmDeletion', 'Confirm Deletion')}
         >
             <div>
-                <p style={{ color: '#333' }}>
+                <p className="text-ink">
                     {t('tasks.deleteConfirmMessage', {
                         defaultValue: `Are you sure you want to delete "${task?.name}"?`,
                         name: task?.name
                     })}
                 </p>
-                <p style={{ color: '#c53030', marginTop: '0.5rem', fontSize: '0.9rem' }}>
+                <p className="mt-2 text-[0.9rem] text-danger">
                     {t('tasks.deleteWarning', 'This will also delete all related task instances and cannot be undone.')}
                 </p>
                 <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'flex-end' }}>
@@ -32,8 +32,7 @@ export default function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTask
                         {t('common.cancel', 'Cancel')}
                     </button>
                     <button
-                        className="btn"
-                        style={{ backgroundColor: '#ef4444', color: 'white' }}
+                        className="btn bg-danger text-page"
                         onClick={() => task && onConfirm(task)}
                     >
                         {t('tasks.deleteTaskButton', 'Delete Task')}
