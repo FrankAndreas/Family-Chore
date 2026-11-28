@@ -31,7 +31,7 @@ export default function TasksTab({
                 const isCollapsed = collapsedUsers.has(user.id);
 
                 return (
-                    <div key={user.id} className="user-group">
+                    <div key={user.id} className="mb-8">
                         <button
                             className="user-group-toggle user-group-header"
                             onClick={() => {
@@ -54,7 +54,7 @@ export default function TasksTab({
                             >
                                 ▾
                             </span>
-                            <h3 className="user-group-name">
+                            <h3 className="user-group-name mb-4 border-b border-line pb-2 text-ink">
                                 {user.nickname}
                                 <span className="user-group-count">
                                     ({userTasks.length})
@@ -74,7 +74,7 @@ export default function TasksTab({
                                             </div>
                                         </div>
                                         <button
-                                            className="btn btn-primary btn-complete"
+                                            className="btn btn-primary mt-auto"
                                             onClick={() => handleCompleteClick(instance)}
                                         >
                                             {t('dashboard.doneAction', '✅ Done')}
@@ -88,8 +88,8 @@ export default function TasksTab({
             })}
 
             {unknownTasks.length > 0 && (
-                <div className="user-group">
-                    <h3>{t('dashboard.unassignedOther', 'Unassigned / Other')}</h3>
+                <div className="mb-8">
+                    <h3 className="mb-4 border-b border-line pb-2 text-ink">{t('dashboard.unassignedOther', 'Unassigned / Other')}</h3>
                     <div className="tasks-grid">
                         {unknownTasks.map(instance => (
                             <div key={instance.id} className="task-card glass-card">
