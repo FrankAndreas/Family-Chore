@@ -58,6 +58,9 @@ class User(Base):
     # e.g., "de", "en", or null
     preferred_language = mapped_column(String, nullable=True)
 
+    # The person's look in the family hub (family-hub-theme), as the hub sends it; None: the default (Aurora)
+    theme = mapped_column(String(20), nullable=True)
+
     # Gamification Polish
     current_streak = mapped_column(Integer, nullable=False, default=0)
     last_task_date = mapped_column(Date, nullable=True)
