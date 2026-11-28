@@ -78,3 +78,6 @@ export const CARD_GRID = 'grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 m
 export const ITEM_CARD = `${CARD} flex min-h-[140px] flex-col justify-between p-6`;
 // A dialog's buttons side by side, sharing the width
 export const DIALOG_ACTIONS = 'flex gap-4 *:flex-1';
+// A progress bar: the track (height by the caller) and its fill in the button gradient
+export const PROGRESS_TRACK = 'overflow-hidden rounded-xl bg-hover';
+export const PROGRESS_FILL = 'h-full rounded-xl bg-[image:var(--primary-gradient)] transition-[width] duration-[600ms] ease-out';

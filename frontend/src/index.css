@@ -666,3 +666,25 @@
   color: var(--fh-warning);
   border: 1px solid color-mix(in oklab, var(--fh-warning) 30%, transparent);
 }
+
+/* The reward hub (from RewardHub.css, part 5): an affordable reward glows, a goal within reach pulses */
+@keyframes affordable-glow {
+  0%,
+  100% {
+    box-shadow: 0 4px 12px color-mix(in oklab, var(--fh-success) 15%, transparent);
+  }
+  50% {
+    box-shadow: 0 4px 20px color-mix(in oklab, var(--fh-success) 40%, transparent);
+    transform: scale(1.02);
+  }
+}
+
+@keyframes ready-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}

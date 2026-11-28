@@ -84,3 +84,36 @@ test('a child marks a task complete', async ({ page, request }) => {
     await expect(card).toBeHidden();
     await expect(page.getByText(/You have [1-9]\d* points/)).toBeVisible();
 });
+
+// The reward hub: a parent adds a reward with the form (its fields named by their labels), a child picks it as goal
+test('a parent adds a reward, a child makes it the goal', async ({ page, request, browser }, info) => {
+    const reward = `Glace ${Date.now().toString(36)}`;
+    await login(page, await newPerson(request, 'PARENT'), '/rewards');
+    await page.getByRole('button', { name: /Add New Reward/ }).click();
+    await page.getByLabel('Reward Name').fill(reward);
+    await page.getByLabel('Cost (Points)').fill('30');
+    await page.getByRole('button', { name: 'Create Reward' }).click();
+    await expect(page.getByRole('heading', { name: reward })).toBeVisible();
+
+    const context = await browser.newContext({ ...info.project.use });
+    const child = await context.newPage();
+    await login(child, await newPerson(request, 'CHILD'), '/rewards');
+    const card = child.getByRole('heading', { name: reward, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await card.getByRole('button', { name: 'Set as Goal' }).click();
+    await expect(child.getByRole('heading', { name: '🎯 Current Goal' })).toBeVisible();
+    await context.close();
+});
+
+// A reward of a higher tier is locked for a new child, and says which tier opens it
+test('a locked reward names its tier', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const name = `Ausflug ${Date.now().toString(36)}`;
+    const created = await request.post('http://localhost:8160/rewards/', {
+        headers: { Authorization: `Bearer ${parent.token}` },
+        data: { name, cost_points: 400, description: 'Weit weg', tier_level: 3 },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await login(page, await newPerson(request, 'CHILD'), '/rewards');
+    const card = page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await expect(card.getByText(/Locked/)).toHaveText(/Locked \(Reach Gold tier\)/);
+});

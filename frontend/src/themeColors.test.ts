@@ -29,6 +29,11 @@ const CLEAN = [
     'App.tsx',
     'pages/user/UserDashboard.tsx',
     'components/PhotoDropzone.tsx',
+    'pages/user/RewardHub.tsx',
+    'pages/user/RewardHub/RewardCard.tsx',
+    'pages/user/RewardHub/CurrentGoal.tsx',
+    'pages/user/RewardHub/RewardForm.tsx',
+    'pages/user/RewardHub/TierProgressBar.tsx',
 ];
 
 // The shared classes moved to ui.ts (part 5): no component uses them any more
