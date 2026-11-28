@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
 const indexCss = read('index.css');
 const sharedCss = read('styles/SharedDashboard.css');
-const layoutCss = read('layouts/DashboardLayout.css');
+const layoutSource = read('layouts/DashboardLayout.tsx');
 const toastSource = read('components/ui/Toast.tsx');
 const toastContainerSource = read('components/ui/ToastContainer.tsx');
 
@@ -31,11 +31,13 @@ describe('the old CSS next to Tailwind and the theme', () => {
     });
 
     it('draws the titles with a text gradient readable on the page (the button gradient is too dark: <3:1)', () => {
-        for (const css of [sharedCss, layoutCss]) {
+        for (const css of [sharedCss]) {
             for (const rule of css.match(/\.(page|app)-title\s*\{[^}]*\}/g) ?? []) {
                 expect(rule).not.toContain('var(--primary-gradient)');
             }
         }
+        // The sidebar's title (Tailwind since part 2) uses it too
+        expect(layoutSource).toContain('bg-[image:var(--title-gradient)]');
         expect(indexCss).toMatch(/--title-gradient:\s*linear-gradient\([^;]*var\(--fh-accent-3\)[^;]*var\(--fh-accent-2\)/);
     });
 

@@ -51,7 +51,7 @@ test('an unknown address', async ({ page, request }) => {
 test('the page and the tab shown are said', async ({ page, request }, info) => {
     test.skip(info.project.name === 'phone', 'the phone menu is a drawer');
     await login(page, await newPerson(request, 'PARENT'), '/admin/users');
-    await expect(page.locator('.nav-item[aria-current="page"]')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Main Navigation' }).locator('[aria-current="page"]')).toHaveCount(1);
     await page.goto('/family-dashboard');
     const rewards = page.getByRole('button', { name: /Rewards/ });
     await rewards.click();
@@ -97,4 +97,31 @@ test('the delete-task dialog', async ({ page, request }) => {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});
+
+// The phone menu: opens over the page (readable, nearly solid), takes you to a page and closes again
+test('the phone menu', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'phone', 'the drawer is the phone layout');
+    const errors = await login(page, await newPerson(request, 'PARENT'), '/admin');
+    const menu = page.getByRole('navigation', { name: 'Main Navigation' });
+    await expect(menu).toBeHidden();
+    // The closed bar spans the screen, and the skip link stays out of sight until focused
+    const bar = await page.locator('aside').boundingBox();
+    expect(bar!.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+    const skip = await page.getByRole('link', { name: /Skip to main content/ }).boundingBox();
+    expect(skip!.y + skip!.height).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Toggle menu' }).click();
+    await expect(menu).toBeVisible();
+    const drawer = page.locator('aside');
+    const alpha = await drawer.evaluate(e => {
+        const m = getComputedStyle(e).backgroundColor.match(/rgba?\(([^)]+)\)/);
+        const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : [];
+        return parts.length === 4 ? Number(parts[3]) : 1;
+    });
+    expect(alpha).toBeGreaterThanOrEqual(0.9);
+    await menu.getByRole('button', { name: /Settings/ }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(menu).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
 });
