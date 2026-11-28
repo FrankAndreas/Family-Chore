@@ -130,4 +130,14 @@ describe('pages load their data on mount', () => {
         expect(api.getAnalyticsSummary).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(document.querySelector('.skeleton, [class*="skeleton"]')).toBeNull());
     });
+
+    // The pages' own dialogs are real dialogs (the shared Modal): named, and Escape closes them
+    it('AdminDashboard: rejecting asks in a dialog', async () => {
+        vi.mocked(api.getReviewQueue).mockImplementation(() => ok([{ id: 7, task_id: 1, user_id: 2, status: 'IN_REVIEW', task: { name: 'Make Bed' } }]));
+        renderPage(<AdminDashboard />);
+        fireEvent.click(await screen.findByRole('button', { name: /Reject/ }));
+        const dialog = await screen.findByRole('dialog', { name: 'Reject Task' });
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
 });

@@ -38,7 +38,11 @@ function files(dir) {
     });
 }
 
-if (process.argv.includes('--self-test')) {
+// Only when run (node scripts/check-colors.mjs), not when a test imports problems()
+const run = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+if (!run) {
+    // imported
+} else if (process.argv.includes('--self-test')) {
     selfTest();
 } else {
     const found = files(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'src')).flatMap(f => problems(f, fs.readFileSync(f, 'utf-8')).map(p => `${f}: ${p}`));

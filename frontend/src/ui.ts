@@ -14,3 +14,20 @@ export const BUTTON_SMALL = `${OUTLINED} px-3 py-1.5 text-sm`;
 // A loading placeholder: a soft shimmer between the theme's hover and pressed tints
 export const SHIMMER =
     'animate-[skeleton-shimmer_1.5s_linear_infinite] bg-[linear-gradient(90deg,var(--fh-hover)_25%,var(--fh-pressed)_50%,var(--fh-hover)_75%)] bg-[length:200%_100%]';
+export const BUTTON_DANGER =
+    'inline-flex items-center justify-center gap-2 rounded-control border-0 bg-danger px-6 py-4 text-base font-semibold text-page hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50';
+// An icon-only button (copy, delete, edit): no frame, the icon dims until hovered
+export const ICON_BUTTON =
+    'inline-flex cursor-pointer items-center justify-center rounded-control border-0 bg-transparent px-2 py-1 text-lg opacity-80 hover:bg-hover hover:opacity-100';
+
+// The page frame (was SharedDashboard.css; the admin pages in part 4, the child pages and Settings in part 5)
+export const PAGE = 'mx-auto max-w-[1200px] animate-[fadeIn_250ms_ease-out]';
+export const PAGE_HEADER = 'mb-12';
+export const PAGE_TITLE = 'mb-2 bg-[image:var(--title-gradient)] bg-clip-text text-[2rem] font-bold text-transparent';
+export const PAGE_SUBTITLE = 'text-lg text-muted';
+export const SECTION = `${CARD} p-8`;
+export const SECTION_TITLE = 'mb-8 border-b border-line pb-4 text-xl font-bold';
+// A small pill: a person's role, a count
+export const CHIP = 'inline-block rounded-full border border-line-strong bg-hover px-3 py-1 text-xs uppercase tracking-[0.5px]';
+// A form's label above its field
+export const LABEL = 'mb-2 block text-sm font-semibold text-ink';

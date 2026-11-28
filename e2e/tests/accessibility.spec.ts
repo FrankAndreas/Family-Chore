@@ -169,3 +169,14 @@ test('the task form marks a missing name', async ({ page, request }, info) => {
     const danger = await error.evaluate(e => getComputedStyle(e).color);
     await expect.poll(() => name.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(danger);
 });
+
+// The admin dashboard's figures are cards, and the top performers' rank, name, role and points don't run together
+// (their classes were never defined on this page)
+test('the admin dashboard figures and top performers', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin');
+    const figure = page.getByRole('heading', { name: 'Total Users' }).locator('xpath=ancestor::*[contains(@class,"glass-card")][1]');
+    await expect(figure).toBeVisible();
+    const row = page.getByText(/^#1$/).locator('..');
+    const parts = await row.evaluate(e => [...e.children].map(c => c.getBoundingClientRect()).map(r => [r.left, r.right]));
+    for (let i = 1; i < parts.length; i++) expect(parts[i][0] - parts[i - 1][1]).toBeGreaterThanOrEqual(8);
+});
