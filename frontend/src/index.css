@@ -586,28 +586,7 @@
   font-size: 0.85rem;
 }
 
-/* The pages' own dialogs (AdminDashboard, UserManagement), not the Modal component: nearly solid in the page colour */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in oklab, var(--fh-page) 70%, transparent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background: color-mix(in oklab, var(--fh-page) 95%, transparent);
-  backdrop-filter: blur(var(--fh-blur-glass));
-  padding: 2rem;
-  border-radius: 24px;
-  width: 90%;
-  max-width: 500px;
-  border: 1px solid var(--fh-line);
-  color: var(--fh-ink);
-}
-
+/* The action row of the reward page's and the split dialog's buttons */
 .modal-actions {
   display: flex;
   gap: 1rem;

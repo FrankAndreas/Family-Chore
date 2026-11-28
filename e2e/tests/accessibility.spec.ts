@@ -202,9 +202,9 @@ test('the deduct-points dialog', async ({ page, request }) => {
     await expect(opener).toBeFocused();
 });
 
-// The add-task form keeps its columns side by side on a wide screen (its grid came from the admin pages' CSS)
+// The add-task form keeps its columns side by side on a wide screen and one on a phone (its grid came from the admin
+// pages' CSS)
 test('the add-task form has columns', async ({ page, request }, info) => {
-    test.skip(info.project.name === 'phone', 'one column on a phone');
     await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
     await page.getByRole('button', { name: /Add New Task/ }).click();
     // Measured after the form's fade-in (it slides up)
@@ -212,6 +212,11 @@ test('the add-task form has columns', async ({ page, request }, info) => {
         a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
     const name = await page.getByLabel('Task Name').boundingBox();
     const description = await page.getByLabel('Description').boundingBox();
+    if (info.project.name === 'phone') {
+        // One column on a phone: the description under the name
+        expect(description!.y).toBeGreaterThan(name!.y + name!.height);
+        return;
+    }
     expect(Math.abs(name!.y - description!.y)).toBeLessThan(2);
     expect(description!.x).toBeGreaterThan(name!.x + name!.width);
 });

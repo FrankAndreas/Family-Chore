@@ -78,3 +78,22 @@ describe('no page CSS overrides a theme colour utility (part 3)', () => {
         expect(read('components/FamilyDashboard/ClaimModal.tsx')).toContain('[font:inherit]');
     });
 });
+
+describe('the admin pages\' CSS is gone (part 4)', () => {
+    const root = `${process.cwd()}/src/`;
+    const sources = (readdirSync(root, { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f));
+
+    it('Dashboard.css and AnalyticsDashboard.css don\'t exist and nothing imports them', () => {
+        expect(fs.existsSync(`${root}pages/admin/Dashboard.css`)).toBe(false);
+        expect(fs.existsSync(`${root}pages/admin/AnalyticsDashboard.css`)).toBe(false);
+        expect(sources.filter(f => /import\s+['"][^'"]*\/(Analytics)?Dashboard\.css['"]/.test(fs.readFileSync(root + f, 'utf8')))).toEqual([]);
+    });
+
+    it('the admin pages don\'t import the child pages\' frame (SharedDashboard.css)', () => {
+        expect(sources.filter(f => f.startsWith('pages/admin/') && fs.readFileSync(root + f, 'utf8').includes('SharedDashboard.css'))).toEqual([]);
+    });
+
+    it('index.css has no rules for the pages\' old dialogs (they use the shared Modal)', () => {
+        expect(indexCss).not.toMatch(/\.modal-(overlay|content)\s*\{/);
+    });
+});

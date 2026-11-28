@@ -4,7 +4,8 @@ import type { Role } from '../types';
 import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD, OPTION } from '../ui';
 
 // Three columns, two on a tablet, one on a phone (was Dashboard.css's .form-grid)
-const GRID = 'grid grid-cols-3 items-start gap-8 max-md:grid-cols-2 max-[480px]:grid-cols-1';
+// Mobile first, so no two width variants compete: one column, two from 481px, three from 768px
+const GRID = 'grid grid-cols-1 items-start gap-8 min-[481px]:grid-cols-2 md:grid-cols-3';
 const GROUP = 'flex flex-col gap-2';
 const LABEL = 'text-sm font-semibold text-ink';
 // The field; a field with an error gets the danger border (important: RewardHub.css's .form-group input rule leaks in
