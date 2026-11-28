@@ -22,7 +22,7 @@ const PhotoPreview: React.FC<{ file: File }> = ({ file }) => {
         <img
             src={url}
             alt="Task completion verification photo"
-            style={{ width: '100%', height: 'auto', borderRadius: '4px', objectFit: 'cover', border: '1px solid var(--border-color)' }}
+            className="h-auto w-full rounded border border-line object-cover"
         />
     );
 };
@@ -55,9 +55,9 @@ const PhotoDropzone: React.FC<PhotoDropzoneProps> = ({ instanceId, photo, onPhot
     }, [instanceId, onPhotoChange]);
 
     return (
-        <div className="photo-upload-section">
+        <div className="mt-4">
             <label
-                className="dropzone-container"
+                className="mx-auto flex w-full max-w-sm cursor-pointer flex-col items-center rounded-md border-2 border-dashed border-line-strong bg-surface p-6 transition hover:border-accent hover:bg-hover [&.drag-active]:border-accent [&.drag-active]:bg-hover"
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
@@ -66,26 +66,26 @@ const PhotoDropzone: React.FC<PhotoDropzoneProps> = ({ instanceId, photo, onPhot
                     type="file"
                     accept="image/*"
                     capture="environment"
-                    className="hidden-file-input"
+                    className="hidden"
                     onChange={handleFileChange}
                 />
                 {photo ? (
-                    <div className="photo-upload-box">
+                    <div className="relative mx-auto w-full max-w-[200px]">
                         <PhotoPreview file={photo} />
-                        <div className="photo-replace-btn">
+                        <div className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-page/70 text-xs text-ink">
                             ✓
                         </div>
-                        <div className="photo-replace-text">
+                        <div className="mt-2 text-xs text-muted">
                             {t('dashboard.photoReplace', 'Tap to replace photo')}
                         </div>
                     </div>
                 ) : (
                     <>
-                        <div className="photo-upload-icon">📸</div>
-                        <div className="photo-upload-text">
+                        <div className="text-[2rem]">📸</div>
+                        <div className="font-medium">
                             {t('dashboard.photoTake', 'Tap to take photo or drop image here')}
                         </div>
-                        <small className="photo-upload-hint">
+                        <small className="text-xs text-muted">
                             {t('dashboard.photoRequired', 'Verification required')}
                         </small>
                     </>

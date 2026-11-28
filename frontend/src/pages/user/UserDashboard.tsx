@@ -8,8 +8,7 @@ import PhotoDropzone from '../../components/PhotoDropzone';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useSwipeTabs } from '../../hooks/useSwipeTabs';
-import '../../styles/SharedDashboard.css';
-import './UserDashboard.css';
+import { BADGE_SUCCESS, BADGE_WARNING, BUTTON, BUTTON_SECONDARY, EMPTY, EMPTY_ICON, FILTER, FILTERS, FILTER_SEARCH, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, PILL, SECTION, SECTIONS, SECTION_TITLE, TABLE, TABLE_WRAP, TAB_ACTIVE, TAB_IDLE, TONE_SUCCESS, TONE_WARNING } from '../../ui';
 
 // Extended TaskInstance with task details
 interface TaskInstanceWithDetails extends TaskInstance {
@@ -147,13 +146,13 @@ const UserDashboard: React.FC = () => {
     };
 
     if (!currentUser) return (
-        <div className="page-container fade-in">
-            <header className="dashboard-header mb-4">
+        <div className={PAGE}>
+            <header className="mb-4">
                 <SkeletonLoader type="avatar" className="mb-2" />
                 <SkeletonLoader type="title" className="mb-2" />
                 <SkeletonLoader type="text" className="w-64" />
             </header>
-            <div className="dashboard-content">
+            <div>
                 <SkeletonLoader type="card" count={3} />
             </div>
         </div>
@@ -162,37 +161,39 @@ const UserDashboard: React.FC = () => {
     // const completedTasks = tasks.filter(t => t.status === 'COMPLETED'); // Keep logic for now but unused
 
     return (
-        <div className="page-container fade-in">
-            <header className="page-header">
-                <h1 className="page-title">{t('dashboard.myDashboard', 'My Dashboard')}</h1>
-                <p className="page-subtitle">
+        <div className={PAGE}>
+            <header className={PAGE_HEADER}>
+                <h1 className={PAGE_TITLE}>{t('dashboard.myDashboard', 'My Dashboard')}</h1>
+                <p className={PAGE_SUBTITLE}>
                     {t('dashboard.welcome', { defaultValue: 'Welcome, {{name}}!', name: currentUser.nickname })} 
                     {' '}
                     {t('dashboard.youHave', 'You have')} {currentUser.current_points} {t('dashboard.points', 'points')}.
                 </p>
-                <div className="gamification-badges flex-center gap-2 mt-2 center-badges">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                     {currentUser.current_streak > 0 && (
-                        <span className="badge badge-warning text-lg px-2 py-1">
+                        <span className={`${PILL} px-2 py-1 text-lg ${TONE_WARNING}`}>
                             🔥 {currentUser.current_streak} {t('dashboard.dayStreak', { count: currentUser.current_streak })}
                         </span>
                     )}
                     {currentUser.last_task_date !== new Date().toISOString().split('T')[0] && (
-                        <span className="badge badge-success text-lg px-2 py-1">
+                        <span className={`${PILL} px-2 py-1 text-lg ${TONE_SUCCESS}`}>
                             🎁 {t('dashboard.dailyBonus', '+5 Daily Bonus Available!')}
                         </span>
                     )}
                 </div>
             </header>
 
-            <div className="tabs">
+            <div className="mb-8 flex gap-2">
                 <button
-                    className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
+                    className={activeTab === 'tasks' ? TAB_ACTIVE : TAB_IDLE}
+                    aria-pressed={activeTab === 'tasks'}
                     onClick={() => setActiveTab('tasks')}
                 >
                     📝 {t('dashboard.myTasks', 'My Tasks')}
                 </button>
                 <button
-                    className={`tab-btn ${activeTab === 'history' ? 'active' : ''}`}
+                    className={activeTab === 'history' ? TAB_ACTIVE : TAB_IDLE}
+                    aria-pressed={activeTab === 'history'}
                     onClick={() => setActiveTab('history')}
                 >
                     📜 {t('navigation.history', 'History')}
@@ -200,44 +201,44 @@ const UserDashboard: React.FC = () => {
             </div>
 
             {loading ? (
-                <div className="dashboard-content dashboard-sections">
-                    <div className="section glass-panel">
+                <div className={SECTIONS}>
+                    <div className={SECTION}>
                         <SkeletonLoader type="title" className="mb-3" />
                         <SkeletonLoader type="card" count={3} />
                     </div>
                 </div>
             ) : (
-                <div className="dashboard-content" {...swipeHandlers}>
+                <div {...swipeHandlers}>
                     {activeTab === 'tasks' && (
-                        <div className="dashboard-sections">
-                            <div className="section glass-panel">
-                                <h2>📅 {t('dashboard.todaysToDo', "Today's To-Do")}</h2>
+                        <div className={SECTIONS}>
+                            <div className={SECTION}>
+                                <h2 className={SECTION_TITLE}>📅 {t('dashboard.todaysToDo', "Today's To-Do")}</h2>
                                 {tasks.length === 0 ? (
-                                    <div className="empty-state">
-                                        <div className="empty-state-icon">🏖️</div>
+                                    <div className={EMPTY}>
+                                        <div className={EMPTY_ICON}>🏖️</div>
                                         <h3>{t('dashboard.allCaughtUpUserTitle')}</h3>
                                         <p>{t('dashboard.noPendingTasksDesc', 'No pending tasks for today. Enjoy your free time or check back later! 🌟')}</p>
                                     </div>
                                 ) : (
-                                    <div className="tasks-list">
+                                    <div className="flex flex-col gap-6">
                                         {tasks.map(instance => {
                                             const task = instance.taskDetails;
                                             const calculatedPoints = task ? Math.round(task.base_points * currentUser.role.multiplier_value) : 0;
                                             const isInReview = instance.status === 'IN_REVIEW';
                                             return (
-                                                <div key={instance.id} className="task-item-card">
-                                                    <div className="task-item-content">
-                                                        <h3>{task?.name || `Task #${instance.task_id}`}</h3>
-                                                        <p className="task-description">{task?.description || t('dashboard.noDescription', 'No description')}</p>
-                                                        <div className="task-meta-info">
-                                                            <span className="due-time">
+                                                <div key={instance.id} className="flex items-center justify-between gap-8 rounded-control border border-line bg-surface p-8 transition-colors hover:bg-hover max-md:flex-col max-md:items-stretch">
+                                                    <div className="flex-1">
+                                                        <h3 className="mb-1 text-base font-bold">{task?.name || `Task #${instance.task_id}`}</h3>
+                                                        <p className="mb-4 text-sm leading-snug text-muted">{task?.description || t('dashboard.noDescription', 'No description')}</p>
+                                                        <div className="flex flex-wrap gap-8 text-sm">
+                                                            <span className="text-warning">
                                                                 🕒 {t('dashboard.due', 'Due')}: {new Date(instance.due_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                             </span>
-                                                            <span className="points-earn">
+                                                            <span className="font-semibold text-warning">
                                                                 💰 {calculatedPoints} {t('dashboard.points', 'points')}
                                                             </span>
                                                             {isInReview && (
-                                                                <span className="badge badge-warning ml-2">
+                                                                <span className={`${BADGE_WARNING} ml-2`}>
                                                                     ⏳ {t('dashboard.inReview', 'In Review')}
                                                                 </span>
                                                             )}
@@ -251,7 +252,7 @@ const UserDashboard: React.FC = () => {
                                                         )}
                                                     </div>
                                                     <button
-                                                        className={`btn ${isInReview ? 'btn-secondary' : 'btn-primary'}`}
+                                                        className={isInReview ? BUTTON_SECONDARY : BUTTON}
                                                         onClick={() => handleComplete(instance)}
                                                         disabled={completingId === instance.id || isInReview}
                                                     >
@@ -267,37 +268,39 @@ const UserDashboard: React.FC = () => {
                     )}
 
                     {activeTab === 'history' && (
-                        <div className="section glass-panel full-width">
-                            <h2>📜 {t('dashboard.transactionHistory', 'Transaction History')}</h2>
+                        <div className={SECTION}>
+                            <h2 className={SECTION_TITLE}>📜 {t('dashboard.transactionHistory', 'Transaction History')}</h2>
 
                             {/* Filters */}
-                            <div className="filters-bar">
+                            <div className={FILTERS}>
                                 <select
                                     onChange={(e) => setFilters((prev: TransactionFilters) => ({ ...prev, txn_type: e.target.value as 'EARN' | 'REDEEM' | undefined || undefined }))}
-                                    className="filter-select"
+                                    className={FILTER}
+                                    aria-label={t('admin.filterType', 'Kind of activity')}
                                     value={filters.txn_type || ''}
                                 >
-                                    <option value="">{t('dashboard.allActivity', 'All Activity')}</option>
-                                    <option value="EARN">{t('dashboard.earned', 'Earned')}</option>
-                                    <option value="REDEEM">{t('dashboard.redeemed', 'Redeemed')}</option>
+                                    <option className={OPTION} value="">{t('dashboard.allActivity', 'All Activity')}</option>
+                                    <option className={OPTION} value="EARN">{t('dashboard.earned', 'Earned')}</option>
+                                    <option className={OPTION} value="REDEEM">{t('dashboard.redeemed', 'Redeemed')}</option>
                                 </select>
 
                                 <input
                                     type="text"
                                     placeholder={t('dashboard.searchDescription', 'Search description...')}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="filter-input"
+                                    className={FILTER_SEARCH}
+                                    aria-label={t('dashboard.searchDescription', 'Search description...')}
                                     value={searchTerm}
                                 />
                             </div>
 
                             {transactions.length === 0 ? (
-                                <div className="empty-state">
+                                <div className={EMPTY}>
                                     <p>{t('dashboard.noTransactionsMatchingFilters', 'No transactions found matching your filters.')}</p>
                                 </div>
                             ) : (
-                                <div className="table-container">
-                                    <table className="data-table">
+                                <div className={TABLE_WRAP} tabIndex={0} role="region" aria-label={t('dashboard.transactionHistory', 'Transaction History')}>
+                                    <table className={TABLE}>
                                         <thead>
                                             <tr>
                                                 <th>{t('history.date')}</th>
@@ -311,11 +314,11 @@ const UserDashboard: React.FC = () => {
                                                 <tr key={tx.id}>
                                                     <td>{formatDate(tx.timestamp)}</td>
                                                     <td>
-                                                        <span className={`badge ${tx.type === 'EARN' ? 'badge-success' : 'badge-warning'}`}>
+                                                        <span className={tx.type === 'EARN' ? BADGE_SUCCESS : BADGE_WARNING}>
                                                             {tx.type === 'EARN' ? t('dashboard.earnType', 'EARN') : t('dashboard.redeemType', 'REDEEM')}
                                                         </span>
                                                     </td>
-                                                    <td className={tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}>
+                                                    <td className={`font-semibold ${tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}`}>
                                                         {tx.awarded_points > 0 ? '+' : ''}{tx.awarded_points}
                                                     </td>
                                                     <td>
@@ -326,8 +329,8 @@ const UserDashboard: React.FC = () => {
                                         </tbody>
                                     </table>
                                     {hasMoreHistory && (
-                                        <div className="load-more-wrapper">
-                                            <button className="btn btn-secondary" onClick={loadMoreHistory}>
+                                        <div className="py-4 text-center">
+                                            <button className={BUTTON_SECONDARY} onClick={loadMoreHistory}>
                                                 {t('dashboard.loadMore', 'Load More')}
                                             </button>
                                         </div>

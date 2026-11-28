@@ -75,7 +75,7 @@ export default function HistoryTab({
                         <p>{t('dashboard.noActivityMatchingFilters', 'No recent activity matching your filters.')}</p>
                     </div>
                 ) : (
-                    <div className={TABLE_WRAP}>
+                    <div className={TABLE_WRAP} tabIndex={0} role="region" aria-label={t('dashboard.recentActivity', 'Recent Activity')}>
                         <table className={TABLE}>
                             <thead>
                                 <tr>

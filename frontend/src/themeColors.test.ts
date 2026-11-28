@@ -27,6 +27,8 @@ const CLEAN = [
     'components/NoAccess.tsx',
     'pages/NotFoundPage.tsx',
     'App.tsx',
+    'pages/user/UserDashboard.tsx',
+    'components/PhotoDropzone.tsx',
 ];
 
 // The shared classes moved to ui.ts (part 5): no component uses them any more
@@ -35,12 +37,20 @@ const SHARED = ['btn', 'btn-primary', 'btn-secondary', 'btn-success', 'btn-small
     'tasks-grid', 'rewards-grid', 'task-card', 'task-info', 'task-points', 'reward-card', 'reward-cost', 'modal-actions',
     'fade-in', 'glass-panel', 'page-container', 'page-header', 'page-title', 'page-subtitle', 'section', 'dashboard-sections'];
 
+// And no class the remaining old CSS files define (their own names; Tailwind's own names like text-center don't count)
+const TAILWIND_NAMES = new Set(['text-center', 'text-muted', 'sr-only', 'hidden', 'flex', 'block', 'grid']);
+const root = `${process.cwd()}/src/`;
+const DEFINED = new Set((fs.readdirSync(root, { recursive: true }) as string[])
+    .filter(f => f.endsWith('.css') && !f.endsWith('index.css'))
+    .flatMap(f => [...fs.readFileSync(root + f, 'utf8').matchAll(/\.([a-zA-Z][\w-]*)/g)].map(m => m[1]))
+    .filter(c => !TAILWIND_NAMES.has(c)));
+
 describe('files on the theme roles', () => {
     it.each(CLEAN)('%s uses none of the old shared classes', (file) => {
         const text = fs.readFileSync(`${process.cwd()}/src/${file}`, 'utf8');
         const classes = [...text.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)]
             .flatMap(m => (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, ' ').split(/\s+/));
-        expect(classes.filter(c => SHARED.includes(c))).toEqual([]);
+        expect(classes.filter(c => SHARED.includes(c) || DEFINED.has(c))).toEqual([]);
     });
 
     it.each(CLEAN)('%s has no fixed colours', (file) => {

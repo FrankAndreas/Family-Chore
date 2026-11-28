@@ -51,6 +51,8 @@ export const SECTIONS = 'grid grid-cols-1 gap-8 lg:grid-cols-[2fr_1fr]';
 export const EMPTY =
     'my-6 flex flex-col items-center justify-center gap-4 rounded-card border border-dashed border-line-strong bg-surface p-12 text-center text-muted [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-ink [&_p]:max-w-[400px] [&_p]:leading-normal';
 export const EMPTY_ICON = 'mb-2 text-5xl opacity-80';
+// A table that may scroll sideways on a phone: give its wrapper tabIndex={0}, a region role and a name (keyboard users
+// scroll it)
 export const TABLE_WRAP = 'w-full overflow-x-auto rounded-control bg-surface shadow-[inset_0_0_0_1px_var(--fh-line)]';
 export const TABLE =
     'w-full border-collapse text-sm [&_td]:border-b [&_td]:border-line [&_td]:p-4 [&_td]:text-left [&_th]:border-b [&_th]:border-line [&_th]:bg-page/40 [&_th]:p-4 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wider [&_th]:whitespace-nowrap [&_th]:text-muted [&_th]:uppercase [&_tbody_tr:hover_td]:bg-hover [&_tr:last-child_td]:border-b-0';

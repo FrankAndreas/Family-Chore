@@ -58,3 +58,29 @@ test('a child page opened directly styles its badges and filters', async ({ page
     });
     await expect.poll(() => search.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(strong);
 });
+
+// A child's day: the bonus pill at its large size (an always-loaded .badge rule shrank it), a task marked complete
+test('a child marks a task complete', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const auth = { Authorization: `Bearer ${parent.token}` };
+    // Its own name: the tests share one database
+    const name = `Zimmer lüften ${Date.now().toString(36)}`;
+    const created = await request.post('http://localhost:8160/tasks/', {
+        headers: auth,
+        data: { name, description: 'Fenster auf', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const child = await newPerson(request, 'CHILD');
+    await login(page, child, '/dashboard');
+    await page.waitForResponse(r => r.url().includes('/users/me') || r.url().includes('/tasks/daily'), { timeout: 5000 }).catch(() => {});
+    await request.post('http://localhost:8160/daily-reset/', { headers: auth });
+    await page.reload();
+    const bonus = page.getByText(/Daily Bonus Available/);
+    await expect(bonus).toBeVisible();
+    expect(await bonus.evaluate(e => getComputedStyle(e).fontSize)).toBe('18px');
+    const card = page.getByRole('heading', { name });
+    await expect(card).toBeVisible();
+    await page.locator('div').filter({ has: card }).getByRole('button', { name: 'Mark Complete' }).last().click();
+    await expect(card).toBeHidden();
+    await expect(page.getByText(/You have [1-9]\d* points/)).toBeVisible();
+});

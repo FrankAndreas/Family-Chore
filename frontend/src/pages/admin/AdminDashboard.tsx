@@ -346,7 +346,7 @@ const AdminDashboard: React.FC = () => {
                     const totalPages = Math.ceil(transactions.length / TX_PAGE_SIZE);
                     return (
                         <>
-                            <div className={TABLE_WRAP}>
+                            <div className={TABLE_WRAP} tabIndex={0} role="region" aria-label="Activity log">
                                 <table className={TABLE}>
                                     <thead>
                                         <tr>
