@@ -11,6 +11,7 @@ const OUTLINED =
     'inline-flex items-center justify-center gap-2 rounded-control border border-line-strong bg-transparent font-semibold text-ink hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50';
 export const BUTTON_SECONDARY = `${OUTLINED} px-6 py-4 text-base`;
 export const BUTTON_SMALL = `${OUTLINED} px-3 py-1.5 text-sm`;
+export const BUTTON_SMALL_PRIMARY = 'btn-primary inline-flex items-center justify-center gap-2 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50';
 // A loading placeholder: a soft shimmer between the theme's hover and pressed tints
 export const SHIMMER =
     'animate-[skeleton-shimmer_1.5s_linear_infinite] bg-[linear-gradient(90deg,var(--fh-hover)_25%,var(--fh-pressed)_50%,var(--fh-hover)_75%)] bg-[length:200%_100%]';

@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ADMIN_ROLE_NAME } from '../../constants';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import Modal from '../../components/Modal';
-import '../../styles/SharedDashboard.css';
-import './Dashboard.css';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, BUTTON_SMALL_PRIMARY, CARD, ERROR_BOX, FIELD, FIELD_BASE, ICON_BUTTON, LABEL, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE } from '../../ui';
+
+const ROLES = 'grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-8';
 
 interface RoleUser {
     id: number;
@@ -33,70 +34,46 @@ function DeleteRoleModal({ role, users, roles, onConfirm, onCancel }: DeleteModa
         >
             {users.length > 0 ? (
                 <>
-                    <p style={{ marginBottom: '1rem' }}>
+                    <p className="mb-4">
                         This role has <strong>{users.length} user(s)</strong> assigned:
                     </p>
-                    <div style={{
-                        background: 'rgba(255,255,255,0.05)',
-                        borderRadius: '8px',
-                        padding: '0.75rem',
-                        marginBottom: '1rem'
-                    }}>
+                    <div className="mb-4 flex flex-wrap gap-2 rounded-control bg-surface p-3">
                         {users.map(u => (
-                            <span key={u.id} style={{
-                                display: 'inline-block',
-                                background: 'rgba(139, 92, 246, 0.2)',
-                                padding: '0.25rem 0.5rem',
-                                borderRadius: '12px',
-                                marginRight: '0.5rem',
-                                marginBottom: '0.25rem'
-                            }}>
+                            <span key={u.id} className="rounded-xl bg-accent-3/20 px-2 py-1">
                                 {u.nickname}
                             </span>
                         ))}
                     </div>
 
-                    <p style={{ marginBottom: '0.5rem' }}>
+                    <label className="mb-2 block" htmlFor="reassignRole">
                         <strong>Select a new role</strong> for these users:
-                    </p>
+                    </label>
                     <select
+                        id="reassignRole"
                         value={selectedRoleId || ''}
                         onChange={e => setSelectedRoleId(Number(e.target.value))}
-                        style={{
-                            width: '100%',
-                            padding: '0.75rem',
-                            marginBottom: '1.5rem',
-                            borderRadius: '8px',
-                            background: '#1e1e2e',
-                            border: '1px solid rgba(255,255,255,0.3)',
-                            color: '#ffffff',
-                            fontSize: '1rem'
-                        }}
+                        className={`${FIELD} mb-6`}
                     >
-                        <option value="" style={{ background: '#1e1e2e', color: '#ffffff' }}>-- Select Role --</option>
+                        <option className={OPTION} value="">-- Select Role --</option>
                         {availableRoles.map(r => (
-                            <option key={r.id} value={r.id} style={{ background: '#1e1e2e', color: '#ffffff' }}>
+                            <option key={r.id} value={r.id} className={OPTION}>
                                 {r.name} (×{r.multiplier_value})
                             </option>
                         ))}
                     </select>
                 </>
             ) : (
-                <p style={{ marginBottom: '1.5rem' }}>
+                <p className="mb-6">
                     No users are assigned to this role. It can be deleted safely.
                 </p>
             )}
 
-            <div style={{ display: 'flex', gap: '1rem' }}>
-                <button
-                    className="btn btn-secondary"
-                    onClick={onCancel}
-                    style={{ flex: 1 }}
-                >
+            <div className="flex gap-4">
+                <button className={`${BUTTON_SECONDARY} flex-1`} onClick={onCancel}>
                     Cancel
                 </button>
                 <button
-                    className="btn btn-primary"
+                    className={`${BUTTON_DANGER} flex-1`}
                     onClick={() => {
                         if (users.length === 0) {
                             onConfirm(0);
@@ -105,11 +82,6 @@ function DeleteRoleModal({ role, users, roles, onConfirm, onCancel }: DeleteModa
                         }
                     }}
                     disabled={users.length > 0 && !selectedRoleId}
-                    style={{
-                        flex: 1,
-                        background: '#ef4444',
-                        opacity: (users.length > 0 && !selectedRoleId) ? 0.5 : 1
-                    }}
                 >
                     🗑️ Delete Role
                 </button>
@@ -254,12 +226,12 @@ const RoleManagement: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="page-container fade-in">
-                <header className="page-header">
+            <div className={PAGE}>
+                <header className={PAGE_HEADER}>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-64" />
                 </header>
-                <div className="roles-grid">
+                <div className={ROLES}>
                     <SkeletonLoader type="card" count={4} />
                 </div>
             </div>
@@ -267,27 +239,27 @@ const RoleManagement: React.FC = () => {
     }
 
     return (
-        <div className="page-container fade-in">
-            <header className="page-header">
+        <div className={PAGE}>
+            <header className={`${PAGE_HEADER} flex items-center justify-between gap-6 max-md:flex-col max-md:items-start`}>
                 <div>
-                    <h1 className="page-title">Role Management</h1>
-                    <p className="page-subtitle">{t('roles.subtitle', 'Configure point multipliers for each family role')}</p>
+                    <h1 className={PAGE_TITLE}>Role Management</h1>
+                    <p className={PAGE_SUBTITLE}>{t('roles.subtitle', 'Configure point multipliers for each family role')}</p>
                 </div>
                 <button
-                    className="btn btn-primary"
+                    className={BUTTON}
                     onClick={() => setShowAddForm(!showAddForm)}
                 >
                     {showAddForm ? '✕ Cancel' : '+ Add Role'}
                 </button>
             </header>
 
-            {success && <div className="success-message mb-lg fade-in">{success}</div>}
-            {error && <div className="error-message mb-lg fade-in">{error}</div>}
+            {success && <div role="status" className="mb-8 rounded-control border border-success/40 bg-success/15 p-6 text-center text-success">{success}</div>}
+            {error && <div role="alert" className={`${ERROR_BOX} mb-8`}>{error}</div>}
 
             {loadError && (
-                <div className="empty-state" style={{ borderColor: '#ef4444' }}>
-                    <p style={{ color: '#ef4444' }}>⚠️ {loadError}</p>
-                    <button className="btn btn-secondary btn-sm mt-m" onClick={fetchRoles}>
+                <div className="empty-state border-danger!">
+                    <p role="alert" className="text-danger">⚠️ {loadError}</p>
+                    <button className={BUTTON_SMALL} onClick={fetchRoles}>
                         Retry Loading
                     </button>
                 </div>
@@ -295,34 +267,34 @@ const RoleManagement: React.FC = () => {
 
             {/* Add Role Form */}
             {showAddForm && (
-                <div className="glass-panel mb-lg fade-in" style={{ padding: '1.5rem' }}>
-                    <h2 className="heading-h3" style={{ marginBottom: '1rem' }}>➕ Create New Role</h2>
-                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                        <div style={{ flex: '2', minWidth: '200px' }}>
-                            <label className="form-label" htmlFor="newRoleName">Role Name</label>
+                <div className={`${CARD} mb-8 animate-[fadeIn_250ms_ease-out] p-6`}>
+                    <h2 className="mb-4 text-[1.17em] font-bold">➕ Create New Role</h2>
+                    <div className="flex flex-wrap gap-4">
+                        <div className="min-w-[200px] flex-[2]">
+                            <label className={LABEL} htmlFor="newRoleName">Role Name</label>
                             <input
                                 id="newRoleName"
                                 type="text"
-                                className="form-input"
+                                className={FIELD}
                                 placeholder="e.g., Grandparent"
                                 value={newRoleName}
                                 onChange={e => setNewRoleName(e.target.value)}
                             />
                         </div>
-                        <div style={{ flex: '1', minWidth: '120px' }}>
-                            <label className="form-label" htmlFor="newRoleMultiplier">Multiplier</label>
+                        <div className="min-w-[120px] flex-1">
+                            <label className={LABEL} htmlFor="newRoleMultiplier">Multiplier</label>
                             <input
                                 id="newRoleMultiplier"
                                 type="number"
                                 step="0.1"
                                 min="0.1"
-                                className="form-input"
+                                className={FIELD}
                                 value={newRoleMultiplier}
                                 onChange={e => setNewRoleMultiplier(e.target.value)}
                             />
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                            <button className="btn btn-primary" onClick={handleCreateRole}>
+                        <div className="flex items-end">
+                            <button className={BUTTON} onClick={handleCreateRole}>
                                 Create Role
                             </button>
                         </div>
@@ -330,60 +302,54 @@ const RoleManagement: React.FC = () => {
                 </div>
             )}
 
-            <div className="roles-grid">
+            <div className={ROLES}>
                 {roles.map(role => (
-                    <div key={role.id} className="role-card glass-panel">
-                        <div className="role-header">
-                            <div className="role-icon">
+                    <div key={role.id} className={`${CARD} flex flex-col items-center p-8 text-center`}>
+                        <div className="mb-8 flex w-full flex-col items-center">
+                            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-hover text-5xl">
                                 {role.name === ADMIN_ROLE_NAME ? '👑' :
                                     role.name === 'Teenager' ? '🎧' :
                                         role.name === 'Child' ? '🧸' :
                                             role.name === 'Contributor' ? '👤' : '🏷️'}
                             </div>
-                            <h2 className="heading-h3">{role.name}</h2>
+                            <h2 className="text-[1.17em] font-bold">{role.name}</h2>
                             <button
-                                className="btn btn-ghost btn-sm"
+                                className={`${ICON_BUTTON} ml-auto`}
                                 onClick={() => initiateDelete(role)}
                                 title="Delete Role"
-                                style={{ marginLeft: 'auto', color: '#ef4444' }}
                             >
                                 🗑️
                             </button>
                         </div>
 
-                        <div className="role-content">
-                            <div className="multiplier-section">
-                                <span className="label">Point Multiplier</span>
+                        <div className="w-full">
+                            <div className="mb-6 rounded-control bg-surface p-6">
+                                <span className="mb-2 block text-xs text-muted uppercase">Point Multiplier</span>
                                 {editingId === role.id ? (
-                                    <div className="edit-controls">
+                                    <div className="flex flex-col gap-4">
                                         <input
                                             type="number"
                                             step="0.1"
                                             min="0.1"
+                                            aria-label={`Multiplier for ${role.name}`}
                                             value={editValue}
                                             onChange={(e) => setEditValue(e.target.value)}
-                                            className="multiplier-input"
+                                            className={`${FIELD_BASE} w-full p-2 text-center text-xl`}
                                         />
-                                        <div className="btn-group">
-                                            <button
-                                                className="btn btn-sm btn-primary"
-                                                onClick={() => handleUpdate(role.id)}
-                                            >
+                                        <div className="flex justify-center gap-2">
+                                            <button className={BUTTON_SMALL_PRIMARY} onClick={() => handleUpdate(role.id)}>
                                                 Save
                                             </button>
-                                            <button
-                                                className="btn btn-sm btn-secondary"
-                                                onClick={cancelEditing}
-                                            >
+                                            <button className={BUTTON_SMALL} onClick={cancelEditing}>
                                                 Cancel
                                             </button>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="display-controls">
-                                        <span className="multiplier-value">x{role.multiplier_value}</span>
+                                    <div className="flex items-center justify-center gap-6">
+                                        <span className="text-2xl font-bold text-accent-3">x{role.multiplier_value}</span>
                                         <button
-                                            className="btn-icon"
+                                            className={ICON_BUTTON}
                                             onClick={() => startEditing(role)}
                                             title="Edit Multiplier"
                                         >
@@ -392,7 +358,7 @@ const RoleManagement: React.FC = () => {
                                     </div>
                                 )}
                             </div>
-                            <p className="role-description">
+                            <p className="text-sm leading-snug text-muted">
                                 {role.name === ADMIN_ROLE_NAME ? 'System administrators with full access.' :
                                     role.name === 'Teenager' ? 'Older children with higher responsibility.' :
                                         role.name === 'Child' ? 'Younger children with basic chores.' :

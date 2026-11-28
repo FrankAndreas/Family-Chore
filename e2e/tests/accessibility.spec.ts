@@ -215,3 +215,17 @@ test('the add-task form has columns', async ({ page, request }, info) => {
     expect(Math.abs(name!.y - description!.y)).toBeLessThan(2);
     expect(description!.x).toBeGreaterThan(name!.x + name!.width);
 });
+
+// The delete-role question is readable, its role picker too
+test('the delete-role dialog', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/roles');
+    await page.getByTitle('Delete Role').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});
