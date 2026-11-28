@@ -74,6 +74,13 @@ def test_me(hub_client):
     assert (found["nickname"], found["role"]["name"]) == (ADMIN, "Admin")
 
 
+def test_theme_follows_the_hub(hub_client, family_hub):
+    assert me(hub_client).json()["theme"] == "aurora"
+    # Passed on as the hub sends it: the page decides what it can show
+    family_hub.set_theme(ADMIN, "daely")
+    assert me(hub_client).json()["theme"] == "daely"
+
+
 def test_cookie_needs_the_header_for_changes(hub_client):
     hub_client.cookies.set("hub_session", token(ADMIN))
     refused = hub_client.post("/roles/", json={"name": "Helper", "multiplier_value": 1.1})

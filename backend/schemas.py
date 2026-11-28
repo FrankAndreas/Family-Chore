@@ -110,6 +110,13 @@ class UserPublic(UserBase):
 class User(UserPublic):
     """Full user representation for the owner or an admin — includes email."""
     email: Optional[str] = None
+    # The person's look from the family hub (family-hub-theme); the page shows the default for one it doesn't know
+    theme: str = "aurora"
+
+    @field_validator("theme", mode="before")
+    @classmethod
+    def default_theme(cls, value: Optional[str]) -> str:
+        return value or "aurora"
 
 
 class Token(BaseModel):

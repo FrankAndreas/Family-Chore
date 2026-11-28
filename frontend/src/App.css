@@ -24,7 +24,7 @@
 .app-title {
   font-size: var(--font-size-2xl);
   font-weight: 700;
-  background: var(--primary-gradient);
+  background: var(--title-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

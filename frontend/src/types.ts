@@ -17,6 +17,8 @@ export interface User {
     preferred_language: string | null;
     email?: string | null;
     notifications_enabled?: boolean;
+    // The person's look from the family hub (family-hub-theme); only in /users/me
+    theme?: string;
 }
 
 export interface Task {

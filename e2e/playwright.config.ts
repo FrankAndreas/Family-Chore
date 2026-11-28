@@ -63,7 +63,8 @@ export default defineConfig({
             timeout: 60_000,
         },
         {
-            command: 'npx vite --port 3150 --strictPort',
+            // theme:copy as predev does: the page loads /theme-init.js first
+            command: 'npm run theme:copy && npx vite --port 3150 --strictPort',
             cwd: path.resolve(__dirname, '..', 'frontend'),
             url: FRONTEND,
             // The hub's cookie is for localhost, so the browser sends it to the backend's port too (as at home, where
