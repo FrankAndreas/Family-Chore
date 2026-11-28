@@ -155,3 +155,17 @@ test('the heatmap shows empty days', async ({ page, request }, info) => {
     await expect.poll(() => empty.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('1px');
     expect(await empty.evaluate(e => getComputedStyle(e).borderTopColor)).toBe('rgb(100, 116, 139)');
 });
+
+// A missing task name is marked on the field and said below it (the field's old global rules must not hide it)
+test('the task form marks a missing name', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await page.getByRole('button', { name: '+ Add New Task' }).click();
+    const name = page.locator('#taskName');
+    await name.focus();
+    await name.blur();
+    const error = name.locator('xpath=following-sibling::small[1]');
+    await expect(error).toBeVisible();
+    const danger = await error.evaluate(e => getComputedStyle(e).color);
+    await expect.poll(() => name.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(danger);
+});
