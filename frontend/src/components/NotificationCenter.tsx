@@ -65,7 +65,7 @@ export const NotificationCenter: React.FC = () => {
             </button>
 
             {isOpen && (
-                <div className="absolute top-full left-0 z-[1000] flex max-h-[400px] w-[300px] animate-[modal-fade-in_0.2s_ease-out] flex-col overflow-hidden rounded-xl border border-line bg-page/95 shadow-card backdrop-blur-glass" role="menu" aria-label="Notifications menu">
+                <div className="absolute top-full left-0 z-[1000] flex max-h-[400px] w-[300px] max-md:fixed max-md:top-20 max-md:right-4 max-md:left-4 max-md:w-auto animate-[modal-fade-in_0.2s_ease-out] flex-col overflow-hidden rounded-xl border border-line bg-page/95 shadow-card backdrop-blur-glass" role="menu" aria-label="Notifications menu">
                     <div className="flex items-center justify-between border-b border-line bg-hover p-4">
                         <h3 className="m-0 text-base text-ink">Notifications</h3>
                         {unreadCount > 0 && (

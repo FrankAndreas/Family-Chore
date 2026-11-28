@@ -10,6 +10,7 @@ const sharedCss = read('styles/SharedDashboard.css');
 const layoutSource = read('layouts/DashboardLayout.tsx');
 const toastSource = read('components/ui/Toast.tsx');
 const toastContainerSource = read('components/ui/ToastContainer.tsx');
+const rewardHubSource = read('pages/user/RewardHub.tsx');
 
 // The move to the family look (themes 2026-11-28, family-chore part 1): traps the next parts would build on
 const PALETTE = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring)-(?:slate|gray|red|green|blue|yellow|amber|emerald)-\d{2,3}(?:\/\d+)?(?![\w-])/;
@@ -46,5 +47,13 @@ describe('the old CSS next to Tailwind and the theme', () => {
         expect(toastContainerSource).not.toMatch(PALETTE);
         // The close button has a name
         expect(toastSource).toMatch(/aria-label=/);
+    });
+});
+
+
+describe('dialog contents on the dark dialog (part 2)', () => {
+    it('no fixed dark text or fixed red buttons left in the reward hub\'s dialogs', () => {
+        expect(rewardHubSource).not.toMatch(/color:\s*'#333'/);
+        expect(rewardHubSource).not.toMatch(/backgroundColor:\s*'#ef4444'/);
     });
 });

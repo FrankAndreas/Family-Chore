@@ -125,3 +125,23 @@ test('the phone menu', async ({ page, request }, info) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
 });
+
+// The analytics figures keep their coloured edge (the old unlayered .glass-card rule won over the utilities)
+test('the stat cards keep their coloured edge', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    await login(page, await newPerson(request, 'PARENT'), '/admin/analytics');
+    const card = page.getByText('Tasks This Week').locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await expect(card).toBeVisible();
+    await expect.poll(() => card.evaluate(e => getComputedStyle(e).borderLeftWidth)).toBe('4px');
+});
+
+// On a phone the notification panel stays on the screen inside the open drawer
+test('the notification panel fits a phone', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'phone');
+    await login(page, await newPerson(request, 'PARENT'), '/admin');
+    await page.getByRole('button', { name: 'Toggle menu' }).click();
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    const panel = await page.getByRole('menu', { name: 'Notifications menu' }).boundingBox();
+    expect(panel!.x).toBeGreaterThanOrEqual(0);
+    expect(panel!.x + panel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});

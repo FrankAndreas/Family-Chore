@@ -83,13 +83,17 @@
 
 
 /* Glassmorphism Card */
-.glass-card {
-  background: var(--bg-card);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--border-color);
-  border-radius: var(--app-radius-lg);
-  padding: var(--spacing-md);
-  transition: all var(--transition-base);
+/* In the components layer (as the theme's own .glass-card), so Tailwind utilities on a card (border-l-4, p-12, ...)
+   win over it; the pages' unlayered rules still do too */
+@layer components {
+  .glass-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-color);
+    border-radius: var(--app-radius-lg);
+    padding: var(--spacing-md);
+    transition: all var(--transition-base);
+  }
 }
 
 /* Button Styles */
