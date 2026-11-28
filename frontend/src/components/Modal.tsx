@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import './Modal.css';
+// A dialog in the family look (themes 2026-11-28): the page colour, nearly solid and blurred behind, so nothing of the
+// page shows through its text
+const SIZES = { small: 'max-w-[400px]', medium: 'max-w-[700px]', large: 'max-w-[1000px]' };
 
 interface ModalProps {
     isOpen: boolean;
@@ -82,27 +84,27 @@ const Modal: React.FC<ModalProps> = ({
     if (!isOpen) return null;
 
     return (
-        <div className="modal-overlay" onClick={onClose}>
+        <div className="fixed inset-0 z-[9998] flex animate-[modal-fade-in_0.2s_ease-out] items-center justify-center bg-page/70 p-5 backdrop-blur-sm max-md:p-2.5" onClick={onClose}>
             <div
                 ref={modalRef}
-                className={`modal-content modal-${size}`}
+                className={`max-h-[90vh] w-full animate-[modal-slide-up_0.3s_ease-out] overflow-y-auto rounded-[20px] border border-line bg-page/95 text-ink shadow-card backdrop-blur-glass max-md:max-h-[95vh] ${SIZES[size]}`}
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="modal-title"
                 tabIndex={-1}
             >
-                <div className="modal-header">
-                    <h2 id="modal-title">{title}</h2>
+                <div className="flex items-center justify-between border-b border-line px-[30px] py-6 max-md:p-5">
+                    <h2 id="modal-title" className="m-0 text-2xl font-bold text-ink max-md:text-xl">{title}</h2>
                     <button
-                        className="modal-close"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-2xl text-muted transition hover:rotate-90 hover:bg-hover hover:text-ink"
                         onClick={onClose}
                         aria-label="Close modal"
                     >
                         ✕
                     </button>
                 </div>
-                <div className="modal-body">
+                <div className="p-[30px] max-md:p-5">
                     {children}
                 </div>
             </div>

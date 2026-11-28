@@ -58,3 +58,43 @@ test('the page and the tab shown are said', async ({ page, request }, info) => {
     await expect(rewards).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: /Tasks/ }).first()).toHaveAttribute('aria-pressed', 'false');
 });
+
+// A dialog is readable (its panel was 95 % white with the page's light text), keeps the focus inside and closes with
+// Escape (themes 2026-11-28, family-chore part 2)
+test('a dialog', async ({ page, request }) => {
+    const errors = await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await page.getByRole('button', { name: /Import/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Tasks' });
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(errors).toEqual([]);
+});
+
+// The delete-task question in its dialog is readable (its text was a fixed dark grey)
+test('the delete-task dialog', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const created = await request.post('http://localhost:8160/tasks/', {
+        headers: { Authorization: `Bearer ${parent.token}` },
+        data: { name: 'Plant giessen', description: 'Die Pflanzen im Wohnzimmer', base_points: 5, schedule_type: 'daily', default_due_time: '08:00' },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await login(page, parent, '/admin/tasks');
+    await page.getByTitle('Delete Task').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+});

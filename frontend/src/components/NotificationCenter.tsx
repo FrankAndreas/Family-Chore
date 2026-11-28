@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNotifications } from '../context/NotificationContext';
-import './NotificationCenter.css';
 
 export const NotificationCenter: React.FC = () => {
     const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
@@ -53,36 +52,36 @@ export const NotificationCenter: React.FC = () => {
     };
 
     return (
-        <div className="notification-center" ref={dropdownRef}>
+        <div className="relative inline-block" ref={dropdownRef}>
             <button
-                className="notification-bell"
+                className="relative cursor-pointer border-0 bg-transparent p-2 text-2xl transition-transform hover:scale-110"
                 onClick={() => setIsOpen(!isOpen)}
                 aria-label="Notifications"
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
             >
                 🔔
-                {unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}
+                {unreadCount > 0 && <span className="absolute top-0 right-0 min-w-[1.2rem] rounded-full bg-danger px-1.5 py-0.5 text-center text-[0.7rem] font-bold text-page">{unreadCount}</span>}
             </button>
 
             {isOpen && (
-                <div className="notification-dropdown" role="menu" aria-label="Notifications menu">
-                    <div className="notification-header">
-                        <h3>Notifications</h3>
+                <div className="absolute top-full left-0 z-[1000] flex max-h-[400px] w-[300px] animate-[modal-fade-in_0.2s_ease-out] flex-col overflow-hidden rounded-xl border border-line bg-page/95 shadow-card backdrop-blur-glass" role="menu" aria-label="Notifications menu">
+                    <div className="flex items-center justify-between border-b border-line bg-hover p-4">
+                        <h3 className="m-0 text-base text-ink">Notifications</h3>
                         {unreadCount > 0 && (
-                            <button className="mark-all-read" onClick={markAllAsRead}>
+                            <button className="cursor-pointer border-0 bg-transparent p-0 text-[0.8rem] text-accent hover:underline" onClick={markAllAsRead}>
                                 Mark all read
                             </button>
                         )}
                     </div>
-                    <div className="notification-list">
+                    <div className="max-h-[300px] overflow-y-auto">
                         {notifications.length === 0 ? (
-                            <div className="empty-notifications" role="menuitem">No notifications</div>
+                            <div className="p-8 text-center text-muted italic" role="menuitem">No notifications</div>
                         ) : (
                             notifications.map(notification => (
                                 <div
                                     key={notification.id}
-                                    className={`notification-item ${!notification.read ? 'unread' : ''}`}
+                                    className={`flex cursor-pointer items-start gap-3 border-b border-line p-4 transition-colors ${!notification.read ? 'bg-accent/10 hover:bg-accent/15' : 'hover:bg-hover'}`}
                                     onClick={() => handleNotificationClick(notification.id)}
                                     role="menuitem"
                                     tabIndex={0}
@@ -90,13 +89,13 @@ export const NotificationCenter: React.FC = () => {
                                         if (e.key === 'Enter' || e.key === ' ') handleNotificationClick(notification.id);
                                     }}
                                 >
-                                    <div className="notification-icon" aria-hidden="true">{getIcon(notification.type)}</div>
-                                    <div className="notification-content">
-                                        <div className="notification-title">{notification.title}</div>
-                                        <div className="notification-message">{notification.message}</div>
-                                        <span className="notification-time">{formatTime(notification.created_at)}</span>
+                                    <div className="text-xl" aria-hidden="true">{getIcon(notification.type)}</div>
+                                    <div className="flex-1">
+                                        <div className="mb-1 text-[0.9rem] font-semibold text-ink">{notification.title}</div>
+                                        <div className="text-[0.85rem] leading-snug text-muted">{notification.message}</div>
+                                        <span className="mt-1.5 block text-[0.7rem] text-muted">{formatTime(notification.created_at)}</span>
                                     </div>
-                                    {!notification.read && <div className="unread-dot" aria-label="Unread" />}
+                                    {!notification.read && <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" role="img" aria-label="Unread" />}
                                 </div>
                             ))
                         )}
