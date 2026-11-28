@@ -75,9 +75,9 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
 
     return (
         <Modal isOpen={true} onClose={onClose} title={t('dashboard.splitRedemption')} size="large">
-            <p className="reward-title"><strong>{reward.name}</strong> — {reward.cost_points} {t('common.pts')}</p>
+            <p className="mb-4 text-[1.1rem]"><strong>{reward.name}</strong> — {reward.cost_points} {t('common.pts')}</p>
 
-            <div className="preset-buttons">
+            <div className="mb-6 flex gap-2">
                 <button className="btn btn-secondary btn-small" onClick={handleSplitEvenly}>
                     {t('dashboard.splitEvenly')}
                 </button>
@@ -86,12 +86,12 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                 </button>
             </div>
 
-            <div className="contribution-list">
+            <div className="mb-6 flex flex-col gap-3">
                 {users.map(user => (
-                    <div key={user.id} className="contribution-row">
-                        <span className="contrib-user">
+                    <div key={user.id} className="flex items-center justify-between border-b border-line py-2">
+                        <span className="flex items-center gap-2">
                             {user.nickname}
-                            <span className="contrib-available">({user.current_points} {t('common.pts')})</span>
+                            <span className="text-[0.8rem] opacity-60">({user.current_points} {t('common.pts')})</span>
                         </span>
                         <input
                             type="number"
@@ -111,13 +111,13 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                                     e.preventDefault();
                                 }
                             }}
-                            className="contrib-input"
+                            className="w-20 [appearance:textfield] rounded-control border border-line-strong bg-hover p-2 text-center text-base text-ink focus:border-accent-3 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         />
                     </div>
                 ))}
             </div>
 
-            <div className={`total-display ${isExact ? 'exact' : remaining < 0 ? 'over' : 'under'}`}>
+            <div className={`mb-6 rounded-xl p-4 text-center text-[1.1rem] font-semibold ${isExact ? 'bg-success/20 text-success' : remaining < 0 ? 'bg-danger/20 text-danger' : 'bg-warning/20 text-warning'}`}>
                 {t('dashboard.total', 'Total')}: {totalContribution}/{reward.cost_points} {t('common.pts', 'pts')}
                 {isExact ? ' ✅' : remaining > 0 ? ` (${t('dashboard.needMore', { count: remaining, defaultValue: `need ${remaining} more` })})` : ` (${t('dashboard.over', { count: -remaining, defaultValue: `${-remaining} over!` })})`}
             </div>

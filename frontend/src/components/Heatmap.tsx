@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HeatmapDay, HeatmapDayDetails } from '../api';
 import { getHeatmapDayDetails } from '../api';
-import './Heatmap.css';
 
 interface HeatmapProps {
     days: HeatmapDay[];
@@ -20,13 +19,17 @@ const DAY_LABELS = [
     { short: 'Su', key: 'weekdays.sunday' },
 ];
 
+// Five levels in the theme's success colour (themes 2026-11-28): an empty day is an outline that reaches 3:1 against
+// the card, the others fill a quarter, half, three quarters or all of it
 const intensityClass = (count: number): string => {
-    if (count === 0) return 'heatmap-cell--empty';
-    if (count <= 1) return 'heatmap-cell--low';
-    if (count <= 3) return 'heatmap-cell--mid';
-    if (count <= 5) return 'heatmap-cell--high';
-    return 'heatmap-cell--max';
+    if (count === 0) return 'border border-line-strong bg-transparent';
+    if (count <= 1) return 'border-0 bg-success/25';
+    if (count <= 3) return 'border-0 bg-success/50';
+    if (count <= 5) return 'border-0 bg-success/75';
+    return 'border-0 bg-success shadow-[0_0_6px_var(--fh-success)]';
 };
+// One day: 16 px (12 px on a phone), grows when pointed at
+const CELL = 'h-4 w-4 rounded-[3px] p-0 outline-none transition max-[600px]:h-3 max-[600px]:w-3';
 
 const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
     const { t } = useTranslation();
@@ -86,25 +89,25 @@ const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
     ];
 
     return (
-        <div className="heatmap-card glass-panel">
-            <h3 className="heatmap-title">{nickname}</h3>
+        <div className="glass-panel mb-4 p-5">
+            <h3 className="mt-0 mb-3 text-[1.1rem] font-semibold text-ink">{nickname}</h3>
 
             {/* Day-of-week labels */}
-            <div className="heatmap-wrapper">
-                <div className="heatmap-labels">
+            <div className="flex gap-1.5">
+                <div className="grid grid-rows-[repeat(7,16px)] items-center gap-[3px] max-[600px]:grid-rows-[repeat(7,12px)] max-[600px]:gap-0.5">
                     {DAY_LABELS.map(({ short, key }) => (
-                        <span key={key} className="heatmap-label" aria-label={t(key)}>
+                        <span key={key} className="w-3 text-right text-[0.65rem] leading-4 text-muted max-[600px]:text-[0.55rem] max-[600px]:leading-3" aria-label={t(key)}>
                             {short}
                         </span>
                     ))}
                 </div>
 
-                <div className="heatmap-grid">
+                <div className="grid auto-cols-[16px] grid-flow-col grid-rows-[repeat(7,16px)] gap-[3px] max-[600px]:auto-cols-[12px] max-[600px]:grid-rows-[repeat(7,12px)] max-[600px]:gap-0.5">
                     {paddedDays.map((day, i) =>
                         day ? (
                             <button
                                 key={day.date}
-                                className={`heatmap-cell ${intensityClass(day.count)} ${day.count > 0 ? 'heatmap-cell--clickable' : ''}`}
+                                className={`${CELL} ${intensityClass(day.count)} ${day.count > 0 ? 'cursor-pointer hover:z-[2] hover:scale-140 focus-visible:z-[2] focus-visible:scale-140 focus-visible:shadow-[0_0_8px_var(--fh-ink)]' : 'cursor-default'}`}
                                 onMouseEnter={(e) => handleMouseEnter(e, day)}
                                 onMouseLeave={handleMouseLeave}
                                 onClick={(e) => handleCellClick(e, day)}
@@ -116,7 +119,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
                                 <span className="sr-only">{day.count}</span>
                             </button>
                         ) : (
-                            <div key={`pad-${i}`} className="heatmap-cell heatmap-cell--pad" aria-hidden="true" />
+                            <div key={`pad-${i}`} className={`${CELL} pointer-events-none bg-transparent`} aria-hidden="true" />
                         ),
                     )}
                 </div>
@@ -125,7 +128,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
             {/* Hover tooltip */}
             {tooltip && !loadingPopup && (
                 <div
-                    className="heatmap-tooltip"
+                    className="pointer-events-none fixed z-[100] -translate-x-1/2 -translate-y-full rounded-md border border-line bg-page/95 px-2.5 py-1 text-xs whitespace-nowrap text-ink shadow-card max-md:top-auto! max-md:bottom-5! max-md:left-1/2! max-md:w-[90vw] max-md:max-w-[320px] max-md:translate-y-0! max-md:whitespace-normal"
                     style={{ left: tooltip.x, top: tooltip.y }}
                 >
                     {tooltip.text}
@@ -135,25 +138,25 @@ const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
             {/* Click popup with task details */}
             {popup && (
                 <>
-                    <div className="heatmap-overlay" onClick={closePopup} />
+                    <div className="fixed inset-0 z-[99] bg-transparent" onClick={closePopup} />
                     <div
-                        className="heatmap-popup"
+                        className="fixed z-[110] max-w-[320px] min-w-[220px] -translate-x-1/2 animate-[modal-fade-in_0.15s_ease-out] rounded-[10px] border border-line bg-page/95 p-0 shadow-card backdrop-blur-glass max-md:left-1/2! max-md:w-[90vw] max-md:translate-y-2.5!"
                         style={{ left: popup.x, top: popup.y }}
                     >
-                        <div className="heatmap-popup__header">
+                        <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5 text-[0.85rem] text-ink">
                             <strong>{popup.details.date}</strong>
-                            <button className="heatmap-popup__close" onClick={closePopup} aria-label="Close details">✕</button>
+                            <button className="cursor-pointer border-0 bg-transparent px-0.5 text-base leading-none text-muted hover:text-ink" onClick={closePopup} aria-label="Close details">✕</button>
                         </div>
-                        <ul className="heatmap-popup__list">
+                        <ul className="m-0 list-none py-1.5">
                             {popup.details.tasks.map((task, i) => (
-                                <li key={i} className="heatmap-popup__item">
-                                    <span className="heatmap-popup__task-name">{task.task_name}</span>
-                                    <span className="heatmap-popup__points">+{task.base_points} pts</span>
+                                <li key={i} className="flex items-center justify-between gap-3 px-3.5 py-1.5 hover:bg-hover">
+                                    <span className="truncate text-[0.82rem] text-ink">{task.task_name}</span>
+                                    <span className="shrink-0 text-xs font-semibold text-success">+{task.base_points} pts</span>
                                 </li>
                             ))}
                         </ul>
                         {popup.details.tasks.length === 0 && (
-                            <p className="heatmap-popup__empty">
+                            <p className="m-0 px-3.5 py-2.5 text-center text-[0.82rem] text-muted">
                                 {t('analytics.no_tasks', 'No tasks found')}
                             </p>
                         )}

@@ -8,7 +8,6 @@ import { useSwipeTabs } from '../hooks/useSwipeTabs';
 import { SkeletonLoader } from './SkeletonLoader';
 import { useFamilyDashboardData } from "../hooks/useFamilyDashboardData";
 import { useTransactions } from "../hooks/useTransactions";
-import './FamilyDashboard.css';
 
 // Extracted sub-components (C1 decomposition)
 import ClaimModal from './FamilyDashboard/ClaimModal';
@@ -108,13 +107,13 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     }, [users, tasks]);
 
     if (loading) return (
-        <main className="family-dashboard fade-in">
-            <div className="family-dashboard-header">
+        <main className="fade-in min-h-screen p-8">
+            <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
                     <h1 className="mb-2">🏡 {t('dashboard.familyDashboard')}</h1>
                     <SkeletonLoader type="text" className="w-64" />
                 </div>
-                <SkeletonLoader type="text" className="w-32" style={{ height: '38px', borderRadius: 'var(--radius-md)' }} />
+                <SkeletonLoader type="text" className="w-32" style={{ height: '38px', borderRadius: 'var(--app-radius-md)' }} />
             </div>
             <div className="dashboard-content dashboard-sections mt-4">
                 <div className="section glass-panel">
@@ -126,8 +125,8 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     );
 
     return (
-        <main className="family-dashboard">
-            <div className="family-dashboard-header">
+        <main className="min-h-screen p-8">
+            <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
                     <h1>🏡 {t('dashboard.familyDashboard')}</h1>
                     <small className="dashboard-live-status">
@@ -139,7 +138,7 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
                 </button>
             </div>
 
-            <div className="dashboard-tabs">
+            <div className="mb-8 flex gap-2">
                 <button
                     className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
                     aria-pressed={activeTab === 'tasks'}

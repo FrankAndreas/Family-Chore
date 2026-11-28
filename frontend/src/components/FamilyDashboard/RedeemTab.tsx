@@ -27,10 +27,10 @@ export default function RedeemTab({
                 if (affordable.length === 0) return null;
 
                 return (
-                    <div key={user.id} className="user-group">
-                        <h3>
+                    <div key={user.id} className="mb-8">
+                        <h3 className="mb-4 border-b border-line pb-2 text-ink">
                             {user.nickname}
-                            <span className="user-points-badge">💎 {user.current_points} {t('common.pts', 'pts')}</span>
+                            <span className="ml-3 rounded-[20px] bg-warning/20 px-3 py-1 text-[0.9rem] text-warning">💎 {user.current_points} {t('common.pts', 'pts')}</span>
                         </h3>
                         <div className="rewards-grid">
                             {affordable.map(reward => (
@@ -38,14 +38,14 @@ export default function RedeemTab({
                                     <div className="reward-info">
                                         <h4>{reward.name}</h4>
                                         {reward.description && (
-                                            <p className="reward-desc">{reward.description}</p>
+                                            <p className="mb-3 text-[0.9rem] opacity-70">{reward.description}</p>
                                         )}
                                         <div className="reward-cost">
                                             💰 {reward.cost_points} {t('common.pts', 'pts')}
                                         </div>
                                     </div>
                                     <button
-                                        className="btn btn-success btn-redeem"
+                                        className="btn btn-success mt-4"
                                         disabled={redeeming}
                                         onClick={() => handleRedeemClick(reward)}
                                     >
