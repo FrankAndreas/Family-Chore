@@ -6,10 +6,9 @@ import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/Modal';
-import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, CARD, CHIP, FIELD, LABEL, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE } from '../../ui';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, CARD, CHIP, ERROR_BOX, FIELD, LABEL, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE } from '../../ui';
 
 const USERS = 'grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-8 max-md:grid-cols-1';
-const ERROR = 'rounded-control border border-danger/40 bg-danger/10 p-3 text-danger';
 
 const UserManagement: React.FC = () => {
     const { t } = useTranslation();
@@ -248,7 +247,7 @@ const UserManagement: React.FC = () => {
                                 />
                             </div>
 
-                            {penaltyError && <div role="alert" className={ERROR}>{penaltyError}</div>}
+                            {penaltyError && <div role="alert" className={ERROR_BOX}>{penaltyError}</div>}
 
                             <div className="mt-4 flex justify-end gap-3">
                                 <button type="button" className={BUTTON_SECONDARY} onClick={() => setSelectedUserForPenalty(null)}>
@@ -274,13 +273,13 @@ const UserManagement: React.FC = () => {
                             onChange={(e) => setEditRoleId(Number(e.target.value))}
                         >
                             {gameRoles.map(role => (
-                                <option key={role.id} value={role.id} className="bg-page text-ink">
+                                <option key={role.id} value={role.id} className={OPTION}>
                                     {role.name} (x{role.multiplier_value})
                                 </option>
                             ))}
                         </select>
                     </div>
-                    {editError && <div role="alert" className={ERROR}>{editError}</div>}
+                    {editError && <div role="alert" className={ERROR_BOX}>{editError}</div>}
 
                     <div className="mt-4 flex justify-end gap-3">
                         <button type="button" className={BUTTON_SECONDARY} onClick={() => setSelectedUserForEdit(null)}>
@@ -304,7 +303,7 @@ const UserManagement: React.FC = () => {
                             </p>
                         </div>
 
-                        {deleteError && <div role="alert" className={ERROR}>{deleteError}</div>}
+                        {deleteError && <div role="alert" className={ERROR_BOX}>{deleteError}</div>}
 
                         <div className="mt-8 flex justify-between gap-3">
                             <button className={BUTTON_SECONDARY} onClick={() => setSelectedUserForDelete(null)}>

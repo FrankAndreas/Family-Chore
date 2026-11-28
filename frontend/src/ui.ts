@@ -31,3 +31,9 @@ export const SECTION_TITLE = 'mb-8 border-b border-line pb-4 text-xl font-bold';
 export const CHIP = 'inline-block rounded-full border border-line-strong bg-hover px-3 py-1 text-xs uppercase tracking-[0.5px]';
 // A form's label above its field
 export const LABEL = 'mb-2 block text-sm font-semibold text-ink';
+// An error under a form, in the danger tint
+export const ERROR_BOX = 'rounded-control border border-danger/40 bg-danger/10 p-3 text-danger';
+// A select's options: the open list is drawn by the browser, on a solid background (the field's fill is translucent)
+export const OPTION = 'bg-page text-ink';
+// The admin task cards: one column on a phone, more as the screen allows (was Dashboard.css's .tasks-grid)
+export const TASK_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-8 max-md:grid-cols-1';

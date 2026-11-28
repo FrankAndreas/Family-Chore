@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Modal from '../../../components/Modal';
 import type { Task } from '../../../types';
+import { BUTTON_DANGER, BUTTON_SECONDARY } from '../../../ui';
 
 interface DeleteTaskModalProps {
     task: Task | null;
@@ -27,12 +28,12 @@ export default function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTask
                 <p className="mt-2 text-[0.9rem] text-danger">
                     {t('tasks.deleteWarning', 'This will also delete all related task instances and cannot be undone.')}
                 </p>
-                <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'flex-end' }}>
-                    <button className="btn btn-secondary" onClick={onClose}>
+                <div className="mt-6 flex justify-end gap-4">
+                    <button className={BUTTON_SECONDARY} onClick={onClose}>
                         {t('common.cancel', 'Cancel')}
                     </button>
                     <button
-                        className="btn bg-danger text-page"
+                        className={BUTTON_DANGER}
                         onClick={() => task && onConfirm(task)}
                     >
                         {t('tasks.deleteTaskButton', 'Delete Task')}

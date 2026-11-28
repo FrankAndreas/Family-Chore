@@ -1,5 +1,9 @@
 import React, { useState, useRef } from 'react';
 import Modal from './Modal';
+import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD, ICON_BUTTON } from '../ui';
+
+// A schema or example: code on the field colour, scrolling inside its box
+const PRE = 'm-0 h-[200px] overflow-x-auto rounded-md border border-line bg-field p-3 text-xs text-ink';
 import type { TaskImportItem, ImportResult } from '../api';
 import { importTasks } from '../api';
 import { useToast } from '../context/ToastContext';
@@ -145,36 +149,36 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
 
     return (
         <Modal isOpen={isOpen} onClose={handleClose} title="Import Tasks" size="large">
-            <div className="import-tasks-modal">
-                <p className="import-description">
+            <div className="flex flex-col gap-4">
+                <p className="m-0 text-muted">
                     Paste task JSON below or upload a file. You can export existing tasks to see the format.
                 </p>
 
-                <div className="import-actions">
+                <div className="flex flex-wrap gap-2">
                     <input
                         type="file"
                         accept=".json"
                         ref={fileInputRef}
                         onChange={handleFileUpload}
-                        style={{ display: 'none' }}
+                        className="hidden"
                     />
                     <button
                         type="button"
-                        className="btn btn-secondary"
+                        className={BUTTON_SECONDARY}
                         onClick={() => fileInputRef.current?.click()}
                     >
                         📁 Upload File
                     </button>
                     <button
                         type="button"
-                        className="btn btn-secondary"
+                        className={BUTTON_SECONDARY}
                         onClick={() => handleJsonChange(sampleJson)}
                     >
                         📝 Load Example
                     </button>
                     <button
                         type="button"
-                        className="btn btn-secondary"
+                        className={BUTTON_SECONDARY}
                         onClick={() => setShowSchema(!showSchema)}
                     >
                         {showSchema ? '🔽 Hide Schema' : 'ℹ️ Show Schema'}
@@ -182,38 +186,39 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                 </div>
 
                 {showSchema && (
-                    <div className="schema-container">
-                        <div className="schema-block">
-                            <div className="schema-header">
-                                <h5>Task Object Schema</h5>
+                    <div className="mb-2 grid grid-cols-2 gap-4 rounded-control border border-line bg-surface p-4 max-md:grid-cols-1">
+                        <div className="flex flex-col">
+                            <div className="mb-2 flex items-center justify-between">
+                                <h5 className="m-0 font-semibold text-ink">Task Object Schema</h5>
                                 <button
-                                    className="btn-text"
+                                    className={ICON_BUTTON}
                                     onClick={() => copyToClipboard(taskSchema)}
                                     title="Copy Schema"
                                 >
                                     📋
                                 </button>
                             </div>
-                            <pre>{taskSchema}</pre>
+                            <pre className={PRE}>{taskSchema}</pre>
                         </div>
-                        <div className="schema-block">
-                            <div className="schema-header">
-                                <h5>Example JSON</h5>
+                        <div className="flex flex-col">
+                            <div className="mb-2 flex items-center justify-between">
+                                <h5 className="m-0 font-semibold text-ink">Example JSON</h5>
                                 <button
-                                    className="btn-text"
+                                    className={ICON_BUTTON}
                                     onClick={() => copyToClipboard(sampleJson)}
                                     title="Copy Example"
                                 >
                                     📋
                                 </button>
                             </div>
-                            <pre>{sampleJson}</pre>
+                            <pre className={PRE}>{sampleJson}</pre>
                         </div>
                     </div>
                 )}
 
                 <textarea
-                    className="import-textarea"
+                    aria-label="Task JSON"
+                    className={`${FIELD} resize-y p-3 font-mono text-sm`}
                     placeholder="Paste JSON here..."
                     value={jsonInput}
                     onChange={(e) => handleJsonChange(e.target.value)}
@@ -221,15 +226,15 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                 />
 
                 {parseError && (
-                    <div className="import-error">
+                    <div role="alert" className={`${ERROR_BOX} whitespace-pre-wrap`}>
                         ⚠️ {parseError}
                     </div>
                 )}
 
                 {parsedTasks.length > 0 && !importResult && (
-                    <div className="import-preview">
-                        <h4>Preview: {parsedTasks.length} task(s) to import</h4>
-                        <ul className="task-preview-list">
+                    <div className="rounded-control border border-line bg-surface p-4">
+                        <h4 className="mb-2 font-semibold text-ink">Preview: {parsedTasks.length} task(s) to import</h4>
+                        <ul className="m-0 list-disc pl-6 text-muted [&_li]:mb-1 [&_strong]:text-ink">
                             {parsedTasks.slice(0, 5).map((task, i) => (
                                 <li key={i}>
                                     <strong>{task.name}</strong> — {task.base_points} pts
@@ -237,11 +242,11 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                                 </li>
                             ))}
                             {parsedTasks.length > 5 && (
-                                <li className="more-tasks">...and {parsedTasks.length - 5} more</li>
+                                <li className="italic">...and {parsedTasks.length - 5} more</li>
                             )}
                         </ul>
 
-                        <label className="skip-duplicates-label">
+                        <label className="mt-3 flex cursor-pointer items-center gap-2 text-muted">
                             <input
                                 type="checkbox"
                                 checked={skipDuplicates}
@@ -253,8 +258,8 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                 )}
 
                 {importResult && (
-                    <div className={`import-result ${importResult.success ? 'success' : 'partial'}`}>
-                        <h4>{importResult.success ? '✅ Import Complete' : '⚠️ Import Complete with Issues'}</h4>
+                    <div className={`rounded-control border p-4 text-ink [&_details]:mt-2 [&_summary]:cursor-pointer [&_summary]:font-medium [&_ul]:mt-1 [&_ul]:max-h-[100px] [&_ul]:list-disc [&_ul]:overflow-y-auto [&_ul]:pl-6 ${importResult.success ? 'border-success/40 bg-success/10' : 'border-warning/40 bg-warning/10'}`}>
+                        <h4 className="mb-2 font-semibold">{importResult.success ? '✅ Import Complete' : '⚠️ Import Complete with Issues'}</h4>
                         <p>{importResult.summary}</p>
                         {importResult.created.length > 0 && (
                             <details>
@@ -271,20 +276,20 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                         {importResult.errors.length > 0 && (
                             <details open>
                                 <summary>Errors ({importResult.errors.length})</summary>
-                                <ul className="error-list">{importResult.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                                <ul className="text-danger">{importResult.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
                             </details>
                         )}
                     </div>
                 )}
 
-                <div className="modal-actions">
-                    <button type="button" className="btn btn-secondary" onClick={handleClose}>
+                <div className="mt-2 flex justify-end gap-3">
+                    <button type="button" className={BUTTON_SECONDARY} onClick={handleClose}>
                         {importResult ? 'Close' : 'Cancel'}
                     </button>
                     {!importResult && (
                         <button
                             type="button"
-                            className="btn btn-primary"
+                            className={BUTTON}
                             onClick={handleImport}
                             disabled={parsedTasks.length === 0 || isImporting}
                         >
@@ -294,161 +299,6 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
                 </div>
             </div>
 
-            <style>{`
-                .import-tasks-modal {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 1rem;
-                }
-                .import-description {
-                    color: var(--text-secondary, #aaa);
-                    margin: 0;
-                }
-                .import-actions {
-                    display: flex;
-                    gap: 0.5rem;
-                }
-                .import-textarea {
-                    width: 100%;
-                    font-family: monospace;
-                    font-size: 0.875rem;
-                    padding: 0.75rem;
-                    border: 1px solid var(--border-color, #444);
-                    border-radius: 8px;
-                    resize: vertical;
-                    background: rgba(0, 0, 0, 0.2);
-                    color: var(--text-primary, #fff);
-                }
-                .import-error {
-                    color: #ef4444;
-                    padding: 0.75rem;
-                    background: rgba(239, 68, 68, 0.1);
-                    border: 1px solid rgba(239, 68, 68, 0.2);
-                    border-radius: 8px;
-                    white-space: pre-wrap;
-                }
-                .import-preview {
-                    padding: 1rem;
-                    background: rgba(255, 255, 255, 0.05);
-                    border-radius: 8px;
-                    border: 1px solid var(--border-color, #444);
-                }
-                .import-preview h4 {
-                    margin: 0 0 0.5rem 0;
-                    color: var(--text-primary, #fff);
-                }
-                .task-preview-list {
-                    margin: 0;
-                    padding-left: 1.5rem;
-                    color: var(--text-secondary, #ccc);
-                }
-                .task-preview-list li {
-                    margin-bottom: 0.25rem;
-                }
-                .task-preview-list strong {
-                    color: var(--text-primary, #fff);
-                }
-                .more-tasks {
-                    color: var(--text-muted, #888);
-                    font-style: italic;
-                }
-                .skip-duplicates-label {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.5rem;
-                    margin-top: 0.75rem;
-                    cursor: pointer;
-                    color: var(--text-secondary, #ccc);
-                }
-                .import-result {
-                    padding: 1rem;
-                    border-radius: 8px;
-                }
-                .import-result.success {
-                    background: rgba(16, 185, 129, 0.1);
-                    border: 1px solid rgba(16, 185, 129, 0.2);
-                    color: #d1fae5;
-                }
-                .import-result.partial {
-                    background: rgba(245, 158, 11, 0.1);
-                    border: 1px solid rgba(245, 158, 11, 0.2);
-                    color: #fef3c7;
-                }
-                .import-result h4 {
-                    margin: 0 0 0.5rem 0;
-                }
-                .import-result details {
-                    margin-top: 0.5rem;
-                }
-                .import-result summary {
-                    cursor: pointer;
-                    font-weight: 500;
-                }
-                .import-result ul {
-                    margin: 0.25rem 0 0 0;
-                    padding-left: 1.5rem;
-                    max-height: 100px;
-                    overflow-y: auto;
-                }
-                .error-list li {
-                    color: #ef4444;
-                }
-                .modal-actions {
-                    display: flex;
-                    justify-content: flex-end;
-                    gap: 0.75rem;
-                    margin-top: 0.5rem;
-                }
-                .schema-container {
-                    display: grid;
-                    grid-template-columns: 1fr 1fr;
-                    gap: 1rem;
-                    background: rgba(0, 0, 0, 0.2);
-                    padding: 1rem;
-                    border-radius: 8px;
-                    margin-bottom: 0.5rem;
-                    border: 1px solid var(--border-color, #444);
-                }
-                .schema-block {
-                    display: flex;
-                    flex-direction: column;
-                }
-                .schema-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 0.5rem;
-                }
-                .schema-header h5 {
-                    margin: 0;
-                    color: var(--text-primary, #fff);
-                }
-                .schema-block pre {
-                    background: rgba(0, 0, 0, 0.3);
-                    color: #e2e8f0;
-                    padding: 0.75rem;
-                    border-radius: 6px;
-                    border: 1px solid var(--border-color, #334155);
-                    overflow-x: auto;
-                    font-size: 0.75rem;
-                    margin: 0;
-                    height: 200px;
-                }
-                .btn-text {
-                    background: none;
-                    border: none;
-                    cursor: pointer;
-                    font-size: 1.25rem;
-                    padding: 0.25rem;
-                    opacity: 0.8;
-                    transition: opacity 0.2s;
-                    color: inherit;
-                }
-                .btn-text:hover {
-                    opacity: 1;
-                    transform: scale(1.1);
-                }
-            `}</style>
         </Modal>
     );
 };

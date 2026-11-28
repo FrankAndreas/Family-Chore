@@ -9,6 +9,12 @@ import { problems } from '../scripts/check-colors.mjs';
 const CLEAN = [
     'pages/admin/AdminDashboard.tsx',
     'pages/admin/UserManagement.tsx',
+    'pages/admin/TaskManagement.tsx',
+    'pages/admin/TaskManagement/TaskCard.tsx',
+    'pages/admin/TaskManagement/TaskRoleGroup.tsx',
+    'pages/admin/TaskManagement/DeleteTaskModal.tsx',
+    'components/TaskForm.tsx',
+    'components/ImportTasksModal.tsx',
 ];
 
 describe('files on the theme roles', () => {
