@@ -1,3 +1,4 @@
+import { applyTheme } from 'family-hub-theme';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { ToastProvider } from './context/ToastContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -45,7 +46,11 @@ function App() {
   // Who is logged in: the family hub's login (spec 2026-10-30); the backend asks the hub. The family dashboard
   // works without a login, so this asks without being sent to the hub
   useEffect(() => {
-    if (window.location.pathname.startsWith('/family-dashboard')) return;
+    if (window.location.pathname.startsWith('/family-dashboard')) {
+      // Nobody logged in on the family dashboard: the default look, never the last person's
+      applyTheme(null);
+      return;
+    }
     getMe()
       .then((res) => {
         if (renewsAtHub(res.headers)) {
@@ -53,6 +58,7 @@ function App() {
           return;
         }
         setCurrentUser(res.data);
+        applyTheme(res.data.theme);
         // The language follows the person (from the hub)
         if (res.data.preferred_language) void i18n.changeLanguage(res.data.preferred_language);
         setState('in');
@@ -61,17 +67,23 @@ function App() {
         const status = err.response?.status;
         const code = err.response?.data?.detail;
         setState(code === 'no_access' ? 'no_access' : status === 401 ? 'away' : 'hub_unavailable');
+        // Nobody logged in here: the default look
+        applyTheme(null);
       });
   }, [attempt]);
 
   // "Log out" ends the login in the family hub, for every family app
   const handleLogout = () => {
+    // The hub's login page comes next: the default look there, not this person's
+    applyTheme(null);
     void goToHubLogout();
   };
 
   const refreshUser = async () => {
     try {
-      setCurrentUser((await getMe()).data);
+      const me = (await getMe()).data;
+      applyTheme(me.theme);
+      setCurrentUser(me);
     } catch (err) {
       console.error('Failed to refresh user', err);
     }

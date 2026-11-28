@@ -1,26 +1,33 @@
+/* Tailwind v4 without its base styles (preflight) for now: the app's own CSS keeps its look while it moves to Tailwind
+   in parts (themes 2026-11-28, family-chore parts 2-5; part 5 adds preflight). Then the family look by role */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "family-hub-theme/theme.css";
+/* The palette-colour checker's examples aren't classes of this app */
+@source not "../scripts";
+
 :root {
-  /* Color Palette - Modern & Premium */
-  --primary-color: #667eea;
-  /* Backgrounds with white text: at least 4.5:1 at every point (accessibility review 2026-11-08). The lighter
-     --primary-color stays for text and outlines on the dark page */
-  --primary-strong: #5a67d8;
-  --primary-gradient: linear-gradient(135deg, var(--primary-strong) 0%, #764ba2 100%);
-  --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-  --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  --warning-gradient: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  /* The app's colours follow the family look (family-hub-theme, themes 2026-11-28): the old names stay for the rules
+     not yet moved to Tailwind, their values are the theme's roles */
+  --primary-color: var(--fh-accent-3);
+  --primary-strong: var(--fh-button-from);
+  --primary-gradient: linear-gradient(135deg, var(--fh-button-from) 0%, var(--fh-button-to) 100%);
+  --secondary-gradient: linear-gradient(135deg, var(--fh-accent-2) 0%, var(--fh-danger) 100%);
+  --success-gradient: linear-gradient(135deg, var(--fh-accent) 0%, var(--fh-success) 100%);
+  --warning-gradient: linear-gradient(135deg, var(--fh-accent-2) 0%, var(--fh-warning) 100%);
 
-  --bg-dark: #0f0f23;
-  --bg-card: rgba(255, 255, 255, 0.05);
-  --bg-card-hover: rgba(255, 255, 255, 0.08);
+  --bg-dark: var(--fh-page);
+  --bg-card: var(--fh-surface);
+  --bg-card-hover: var(--fh-hover);
 
-  --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.7);
-  --text-muted: rgba(255, 255, 255, 0.65);
+  --text-primary: var(--fh-ink);
+  --text-secondary: var(--fh-muted);
+  --text-muted: var(--fh-muted);
 
-  --border-color: rgba(255, 255, 255, 0.1);
-  /* Form fields: slate-500, the outline reaches 3:1 on the dark page and cards (WCAG for controls; --border-color
-     gave 1.3:1) */
-  --field-border: #64748b;
+  --border-color: var(--fh-line);
+  /* Form fields: the outline reaches 3:1 on the page and cards (WCAG for controls) */
+  --field-border: var(--fh-line-strong);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -61,10 +68,8 @@
   box-sizing: border-box;
 }
 
+/* Background, colour and font come from the theme (family-hub-theme's base layer) */
 body {
-  font-family: var(--font-family);
-  background: var(--bg-dark);
-  color: var(--text-primary);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
