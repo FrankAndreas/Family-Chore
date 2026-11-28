@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnalyticsSummary } from '../api';
-import './StatCards.css';
+// Three figures in cards that slide in one after the other (themes 2026-11-28: Tailwind with the theme's roles)
+const CARD = 'glass-card flex items-center gap-4 border-l-4 px-6 py-5 animate-[stat-slide-up_0.5s_ease-out_both]';
+const VALUE = 'truncate text-2xl leading-tight font-bold text-ink max-[600px]:text-xl';
+const LABEL = 'mt-0.5 truncate text-[0.8rem] text-muted';
 
 interface StatCardsProps {
     summary: AnalyticsSummary | null;
@@ -43,24 +46,24 @@ const StatCards: React.FC<StatCardsProps> = ({ summary }) => {
     const streakName = summary?.streaks?.[0]?.nickname ?? '—';
 
     return (
-        <div className="stat-cards-row">
+        <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 max-[600px]:grid-cols-1">
             {/* Tasks This Week */}
-            <div className="stat-card glass-panel stat-card--tasks">
-                <div className="stat-card__icon">📋</div>
-                <div className="stat-card__body">
-                    <span className="stat-card__value">{weekTotal}</span>
-                    <span className="stat-card__label">
+            <div className={`${CARD} border-l-accent`}>
+                <div className="shrink-0 text-[2rem]">📋</div>
+                <div className="flex min-w-0 flex-col">
+                    <span className={VALUE}>{weekTotal}</span>
+                    <span className={LABEL}>
                         {t('analytics.tasks_this_week', 'Tasks This Week')}
                     </span>
                 </div>
             </div>
 
             {/* Top Performer */}
-            <div className="stat-card glass-panel stat-card--top">
-                <div className="stat-card__icon">🏆</div>
-                <div className="stat-card__body">
-                    <span className="stat-card__value">{topName}</span>
-                    <span className="stat-card__label">
+            <div className={`${CARD} border-l-warning [animation-delay:0.1s]`}>
+                <div className="shrink-0 text-[2rem]">🏆</div>
+                <div className="flex min-w-0 flex-col">
+                    <span className={VALUE}>{topName}</span>
+                    <span className={LABEL}>
                         {topCount} {t('analytics.tasks_count', { count: topCount })} ·{' '}
                         {t('analytics.top_performer', 'Top Performer')}
                     </span>
@@ -68,13 +71,13 @@ const StatCards: React.FC<StatCardsProps> = ({ summary }) => {
             </div>
 
             {/* Longest Active Streak */}
-            <div className="stat-card glass-panel stat-card--streak">
-                <div className="stat-card__icon">🔥</div>
-                <div className="stat-card__body">
-                    <span className="stat-card__value">
+            <div className={`${CARD} border-l-accent-2 [animation-delay:0.2s]`}>
+                <div className="shrink-0 text-[2rem]">🔥</div>
+                <div className="flex min-w-0 flex-col">
+                    <span className={VALUE}>
                         {bestStreak} {t('analytics.days_count', { count: bestStreak })}
                     </span>
-                    <span className="stat-card__label">
+                    <span className={LABEL}>
                         {streakName} · {t('analytics.best_streak', 'Best Streak')}
                     </span>
                 </div>

@@ -7,7 +7,7 @@ import { login, newPerson } from './helpers';
 async function noViolations(page: Page, state: string) {
     // Loaded: the page's heading is there and the skeletons are gone
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await expect(page.getByTestId('skeleton-loader')).toHaveCount(0);
     // Cards that slide or fade in: measured once they're there (a spinner or a pulsing dot runs for ever, not waited for)
     await page.waitForFunction(() => document.getAnimations().every(a =>
         a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));

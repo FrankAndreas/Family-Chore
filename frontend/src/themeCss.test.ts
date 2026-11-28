@@ -8,7 +8,6 @@ const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, impor
 const indexCss = read('index.css');
 const sharedCss = read('styles/SharedDashboard.css');
 const layoutCss = read('layouts/DashboardLayout.css');
-const appCss = read('App.css');
 const toastSource = read('components/ui/Toast.tsx');
 const toastContainerSource = read('components/ui/ToastContainer.tsx');
 
@@ -32,7 +31,7 @@ describe('the old CSS next to Tailwind and the theme', () => {
     });
 
     it('draws the titles with a text gradient readable on the page (the button gradient is too dark: <3:1)', () => {
-        for (const css of [sharedCss, layoutCss, appCss]) {
+        for (const css of [sharedCss, layoutCss]) {
             for (const rule of css.match(/\.(page|app)-title\s*\{[^}]*\}/g) ?? []) {
                 expect(rule).not.toContain('var(--primary-gradient)');
             }

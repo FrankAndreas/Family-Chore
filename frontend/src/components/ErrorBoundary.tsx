@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import './ErrorBoundary.css';
+import { BUTTON, BUTTON_SECONDARY, CARD } from '../ui';
 
 interface Props {
     children: ReactNode;
@@ -20,33 +20,33 @@ function ErrorDisplay({ error, onTryAgain, onGoBack }: {
     const { t } = useTranslation();
 
     return (
-        <div className="error-boundary-container">
-            <div className="glass-card" style={{ padding: 'var(--spacing-xl)', width: '100%' }}>
-                <div style={{ fontSize: '3rem', marginBottom: 'var(--spacing-md)' }} aria-hidden="true">😵</div>
-                <h1 style={{ fontSize: 'var(--font-size-xl)', fontWeight: 700, marginBottom: 'var(--spacing-xs)' }}>
+        <div className="mx-auto mt-12 flex max-w-[480px] flex-col items-center p-6 text-center">
+            <div className={`${CARD} w-full p-12`}>
+                <div className="mb-6 text-5xl" aria-hidden="true">😵</div>
+                <h1 className="mb-2 text-xl font-bold">
                     {t('errorBoundary.title', 'Oops! Something went wrong')}
                 </h1>
-                <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--spacing-md)' }}>
+                <p className="mb-6 text-muted">
                     {t('errorBoundary.description', "We're sorry, but an unexpected error occurred. You can try again, go back, or reload the page.")}
                 </p>
                 {error && (
-                    <details style={{ marginBottom: 'var(--spacing-md)', textAlign: 'left' }}>
-                        <summary style={{ cursor: 'pointer', fontSize: 'var(--font-size-sm)', color: 'var(--text-secondary)' }}>
+                    <details className="mb-6 text-left">
+                        <summary className="cursor-pointer text-sm text-muted">
                             {t('errorBoundary.showDetails', 'Show error details')}
                         </summary>
-                        <div className="error-boundary-detail">
+                        <div className="mt-2 max-h-32 overflow-y-auto rounded border-t border-line bg-hover p-4 font-mono text-sm break-words text-danger">
                             {error.toString()}
                         </div>
                     </details>
                 )}
-                <div className="error-boundary-actions">
-                    <button onClick={onTryAgain} className="btn btn-primary">
+                <div className="flex w-full flex-col gap-2">
+                    <button onClick={onTryAgain} className={`${BUTTON} w-full`}>
                         🔄 {t('errorBoundary.tryAgain', 'Try Again')}
                     </button>
-                    <button onClick={onGoBack} className="btn btn-secondary">
+                    <button onClick={onGoBack} className={`${BUTTON_SECONDARY} w-full`}>
                         ← {t('errorBoundary.goBack', 'Go Back')}
                     </button>
-                    <button onClick={() => window.location.reload()} className="btn btn-secondary">
+                    <button onClick={() => window.location.reload()} className={`${BUTTON_SECONDARY} w-full`}>
                         🔃 {t('errorBoundary.reloadPage', 'Reload Page')}
                     </button>
                 </div>
