@@ -224,7 +224,8 @@ test('the add-task form has columns', async ({ page, request }, info) => {
 // The delete-role question is readable, its role picker too
 test('the delete-role dialog', async ({ page, request }) => {
     await login(page, await newPerson(request, 'PARENT'), '/admin/roles');
-    await page.getByTitle('Delete Role').first().click();
+    const opener = page.getByTitle('Delete Role').first();
+    await opener.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await page.waitForFunction(() => document.getAnimations().every(a =>
@@ -233,4 +234,23 @@ test('the delete-role dialog', async ({ page, request }) => {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    // Escape closes it and gives the focus back to the button that opened it
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+});
+
+// Fields keep the font their page gives them: the import box is monospace, the multiplier editor large (a font
+// shorthand on every field once reset both)
+test('fields keep their own font', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/tasks');
+    await page.getByRole('button', { name: /Import/ }).click();
+    const json = page.getByRole('dialog').getByLabel('Task JSON');
+    await expect(json).toBeVisible();
+    expect(await json.evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
+    await page.keyboard.press('Escape');
+    await page.goto('/admin/roles');
+    await page.getByTitle('Edit Multiplier').first().click();
+    const multiplier = page.getByLabel(/Multiplier for/);
+    expect(await multiplier.evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
 });

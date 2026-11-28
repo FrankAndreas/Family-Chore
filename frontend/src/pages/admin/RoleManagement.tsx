@@ -334,7 +334,7 @@ const RoleManagement: React.FC = () => {
                                             aria-label={`Multiplier for ${role.name}`}
                                             value={editValue}
                                             onChange={(e) => setEditValue(e.target.value)}
-                                            className={`${FIELD_BASE} w-full p-2 text-center text-xl`}
+                                            className={`${FIELD_BASE} w-full p-2 text-center font-[inherit] text-xl`}
                                         />
                                         <div className="flex justify-center gap-2">
                                             <button className={BUTTON_SMALL_PRIMARY} onClick={() => handleUpdate(role.id)}>

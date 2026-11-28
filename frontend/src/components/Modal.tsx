@@ -36,8 +36,8 @@ const Modal: React.FC<ModalProps> = ({
                     modalRef.current.focus();
                 }
             });
-        } else if (previousFocusRef.current) {
-            previousFocusRef.current.focus();
+            // On close, and on unmount while open (a dialog rendered only while needed): focus back to the opener
+            return () => previousFocusRef.current?.focus();
         }
     }, [isOpen]);
 

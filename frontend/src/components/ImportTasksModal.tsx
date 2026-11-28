@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import Modal from './Modal';
-import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD, ICON_BUTTON } from '../ui';
+import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD_BASE, ICON_BUTTON } from '../ui';
 
 // A schema or example: code on the field colour, scrolling inside its box
 const PRE = 'm-0 h-[200px] overflow-x-auto rounded-md border border-line bg-field p-3 text-xs text-ink';
@@ -218,7 +218,7 @@ const ImportTasksModal: React.FC<ImportTasksModalProps> = ({
 
                 <textarea
                     aria-label="Task JSON"
-                    className={`${FIELD} resize-y p-3 font-mono text-sm`}
+                    className={`${FIELD_BASE} w-full resize-y p-3 font-mono text-sm`}
                     placeholder="Paste JSON here..."
                     value={jsonInput}
                     onChange={(e) => handleJsonChange(e.target.value)}
