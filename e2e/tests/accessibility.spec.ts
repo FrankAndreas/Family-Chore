@@ -180,3 +180,24 @@ test('the admin dashboard figures and top performers', async ({ page, request })
     const parts = await row.evaluate(e => [...e.children].map(c => c.getBoundingClientRect()).map(r => [r.left, r.right]));
     for (let i = 1; i < parts.length; i++) expect(parts[i][0] - parts[i - 1][1]).toBeGreaterThanOrEqual(8);
 });
+
+// The pages' own dialogs are readable on the page colour, close with Escape and give the focus back
+test('the deduct-points dialog', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/admin/users');
+    const opener = page.getByRole('button', { name: 'Deduct Points' }).first();
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Deduct Points' });
+    await expect(dialog).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every(a =>
+        a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    // Fields in the page's font, not the browser's small form font (13.33px)
+    const field = dialog.getByLabel('Reason');
+    expect(await field.evaluate(e => getComputedStyle(e).fontSize)).toBe(await page.evaluate(() => getComputedStyle(document.body).fontSize));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+});

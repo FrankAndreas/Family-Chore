@@ -415,7 +415,7 @@ const AdminDashboard: React.FC = () => {
                     onChange={(e) => setRejectReason(e.target.value)}
                     placeholder="Reason for rejection (optional)"
                     rows={3}
-                    className={`${FIELD} mb-4 font-[inherit]`}
+                    className={`${FIELD} mb-4`}
                 />
                 <div className="flex justify-end gap-2.5">
                     <button

@@ -8,6 +8,7 @@ import { problems } from '../scripts/check-colors.mjs';
 // in them. Part 5 puts the checker into lint for all of src/ and this list goes
 const CLEAN = [
     'pages/admin/AdminDashboard.tsx',
+    'pages/admin/UserManagement.tsx',
 ];
 
 describe('files on the theme roles', () => {

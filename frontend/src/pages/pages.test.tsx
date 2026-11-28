@@ -140,4 +140,14 @@ describe('pages load their data on mount', () => {
         fireEvent.keyDown(dialog, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
+
+    it('UserManagement: deducting points and deleting ask in dialogs', async () => {
+        renderPage(<UserManagement />);
+        fireEvent.click((await screen.findAllByRole('button', { name: 'Deduct Points' }))[0]);
+        const penalty = await screen.findByRole('dialog', { name: 'Deduct Points' });
+        fireEvent.keyDown(penalty, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        fireEvent.click(screen.getByRole('button', { name: 'users.deleteData' }));
+        expect(await screen.findByRole('dialog', { name: 'Delete User' })).toBeInTheDocument();
+    });
 });

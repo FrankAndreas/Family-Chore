@@ -3,7 +3,7 @@
 // preflight comes (part 5), buttons keep the browser's grey background and border: set them (bg-transparent, border-0)
 export const CARD = 'glass-card';
 export const FIELD_BASE =
-    'rounded-control border border-line-strong bg-field text-ink placeholder:text-muted focus:border-accent focus:outline-none';
+    'rounded-control border border-line-strong bg-field [font:inherit] text-ink placeholder:text-muted focus:border-accent focus:outline-none';
 export const FIELD = `${FIELD_BASE} w-full p-3`;
 // The size of the old .btn (1rem × 1.5rem), which the pages still use until they move (parts 3-5)
 export const BUTTON = 'btn-primary inline-flex items-center justify-center gap-2 px-6 py-4 text-base disabled:cursor-not-allowed disabled:opacity-50';
