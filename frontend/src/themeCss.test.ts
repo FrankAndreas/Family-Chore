@@ -57,3 +57,9 @@ describe('dialog contents on the dark dialog (part 2)', () => {
         expect(rewardHubSource).not.toMatch(/backgroundColor:\s*'#ef4444'/);
     });
 });
+
+describe('old classes that share a Tailwind utility\'s name (part 3)', () => {
+    it('index.css doesn\'t define .grid (its unlayered gap beat gap-* on every grid, e.g. the heatmap)', () => {
+        expect(indexCss).not.toMatch(/(^|\n)\.grid(-[23])?\s*\{/);
+    });
+});
