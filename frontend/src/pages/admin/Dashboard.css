@@ -494,16 +494,6 @@
     border: 1px solid rgba(237, 137, 54, 0.2);
 }
 
-/* Utility Colors for text */
-.text-success {
-    color: #48bb78 !important;
-    font-weight: 600;
-}
-
-.text-danger {
-    color: #f56565 !important;
-    font-weight: 600;
-}
 
 .pagination-bar {
     display: flex;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readdirSync } from 'node:fs';
 
 // Read from disk: Vitest hands CSS imported with ?raw over empty
 const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
@@ -61,5 +62,19 @@ describe('dialog contents on the dark dialog (part 2)', () => {
 describe('old classes that share a Tailwind utility\'s name (part 3)', () => {
     it('index.css doesn\'t define .grid (its unlayered gap beat gap-* on every grid, e.g. the heatmap)', () => {
         expect(indexCss).not.toMatch(/(^|\n)\.grid(-[23])?\s*\{/);
+    });
+});
+
+describe('no page CSS overrides a theme colour utility (part 3)', () => {
+    it('no CSS file defines .text-success/.text-danger/.text-warning (Dashboard.css did, with !important)', () => {
+        // Vitest runs in frontend/
+        const root = `${process.cwd()}/src/`;
+        const files = (readdirSync(root, { recursive: true }) as string[]).filter(f => f.endsWith('.css'));
+        const found = files.filter(f => /(^|\n|,)\s*\.text-(success|danger|warning)\s*[{,]/.test(fs.readFileSync(root + f, 'utf8')));
+        expect(found).toEqual([]);
+    });
+
+    it('the claim dialog\'s name buttons take the whole font (size too), not only its family', () => {
+        expect(read('components/FamilyDashboard/ClaimModal.tsx')).toContain('[font:inherit]');
     });
 });

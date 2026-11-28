@@ -364,7 +364,7 @@ const AdminDashboard: React.FC = () => {
                                                         {tx.type}
                                                     </span>
                                                 </td>
-                                                <td className={tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}>
+                                                <td className={`font-semibold ${tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}`}>
                                                     {tx.awarded_points > 0 ? '+' : ''}{tx.awarded_points}
                                                 </td>
                                                 <td>
