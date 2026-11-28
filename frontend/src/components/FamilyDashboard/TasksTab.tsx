@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TaskInstance, User } from '../../types';
+import { BUTTON, CARD_GRID, EMPTY, EMPTY_ICON, FADE_IN, ITEM_CARD } from '../../ui';
 
 export interface TasksTabProps {
     users: User[];
@@ -24,7 +25,7 @@ export default function TasksTab({
     const { t } = useTranslation();
 
     return (
-        <div className="tab-content fade-in">
+        <div className={FADE_IN}>
             {users.map(user => {
                 const userTasks = groupedTasks[user.id] || [];
                 if (userTasks.length === 0) return null;
@@ -33,7 +34,7 @@ export default function TasksTab({
                 return (
                     <div key={user.id} className="mb-8">
                         <button
-                            className="user-group-toggle user-group-header"
+                            className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left text-ink"
                             onClick={() => {
                                 setCollapsedUsers(prev => {
                                     const next = new Set(prev);
@@ -49,32 +50,32 @@ export default function TasksTab({
                             aria-controls={`user-tasks-${user.id}`}
                         >
                             <span
-                                className={`collapse-chevron ${isCollapsed ? 'is-collapsed' : ''}`}
+                                className={`mr-2 inline-block transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
                                 aria-hidden="true"
                             >
                                 ▾
                             </span>
-                            <h3 className="user-group-name mb-4 border-b border-line pb-2 text-ink">
+                            <h3 className="mb-4 inline-flex items-center gap-2 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
                                 {user.nickname}
-                                <span className="user-group-count">
+                                <span className="text-base font-normal text-muted">
                                     ({userTasks.length})
                                 </span>
                             </h3>
                         </button>
                         {!isCollapsed && (
-                            <div className="tasks-grid" id={`user-tasks-${user.id}`}>
+                            <div className={CARD_GRID} id={`user-tasks-${user.id}`}>
                                 {userTasks.map(instance => (
-                                    <div key={instance.id} className="task-card glass-card">
+                                    <div key={instance.id} className={ITEM_CARD}>
                                         <div>
-                                            <h4>{instance.task?.name || `Task #${instance.task_id}`}</h4>
-                                            <p className="task-desc">{instance.task?.description}</p>
-                                            <div className="task-info">
-                                                <span className="task-points">💎 {instance.task?.base_points} {t('common.pts', 'pts')}</span>
+                                            <h4 className="mb-2 text-xl font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h4>
+                                            <p className="mb-2 text-muted">{instance.task?.description}</p>
+                                            <div className="mb-4 flex gap-4 text-[0.9rem] opacity-80">
+                                                <span className="font-bold text-warning">💎 {instance.task?.base_points} {t('common.pts', 'pts')}</span>
                                                 <span>📅 {instance.due_time.split('T')[0]}</span>
                                             </div>
                                         </div>
                                         <button
-                                            className="btn btn-primary mt-auto"
+                                            className={`${BUTTON} mt-auto`}
                                             onClick={() => handleCompleteClick(instance)}
                                         >
                                             {t('dashboard.doneAction', '✅ Done')}
@@ -89,20 +90,20 @@ export default function TasksTab({
 
             {unknownTasks.length > 0 && (
                 <div className="mb-8">
-                    <h3 className="mb-4 border-b border-line pb-2 text-ink">{t('dashboard.unassignedOther', 'Unassigned / Other')}</h3>
-                    <div className="tasks-grid">
+                    <h3 className="mb-4 border-b border-line pb-2 text-[1.17em] font-bold text-ink">{t('dashboard.unassignedOther', 'Unassigned / Other')}</h3>
+                    <div className={CARD_GRID}>
                         {unknownTasks.map(instance => (
-                            <div key={instance.id} className="task-card glass-card">
+                            <div key={instance.id} className={ITEM_CARD}>
                                 <div>
-                                    <h4>{instance.task?.name || `Task #${instance.task_id}`}</h4>
-                                    <p className="task-desc">{instance.task?.description}</p>
-                                    <div className="task-info">
-                                        <span className="task-points">💎 {instance.task?.base_points} {t('common.pts')}</span>
+                                    <h4 className="mb-2 text-xl font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h4>
+                                    <p className="mb-2 text-muted">{instance.task?.description}</p>
+                                    <div className="mb-4 flex gap-4 text-[0.9rem] opacity-80">
+                                        <span className="font-bold text-warning">💎 {instance.task?.base_points} {t('common.pts')}</span>
                                         <span>📅 {instance.due_time.split('T')[0]}</span>
                                     </div>
                                 </div>
                                 <button
-                                    className="btn btn-primary"
+                                    className={BUTTON}
                                     onClick={() => handleCompleteClick(instance)}
                                 >
                                     {t('dashboard.done', 'Done')}
@@ -114,8 +115,8 @@ export default function TasksTab({
             )}
 
             {tasks.length === 0 && (
-                <div className="empty-state">
-                    <div className="empty-state-icon">🎉</div>
+                <div className={EMPTY}>
+                    <div className={EMPTY_ICON}>🎉</div>
                     <h3>{t('dashboard.allCaughtUpTitle')}</h3>
                     <p>{t('tasks.noPendingTasks')}</p>
                 </div>

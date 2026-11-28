@@ -7,10 +7,9 @@ import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import Modal from '../../components/Modal';
-import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, FIELD, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, CHIP } from '../../ui';
+import { SECTIONS, BADGE_SUCCESS, BADGE_WARNING, BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, CARD, CHIP, EMPTY, FIELD, FILTER, FILTERS, FILTER_SEARCH, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, TABLE, TABLE_WRAP } from '../../ui';
 
 const STATS = 'mb-12 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-8';
-const SECTIONS = 'grid grid-cols-1 gap-8 lg:grid-cols-[2fr_1fr]';
 
 const AdminDashboard: React.FC = () => {
     const { t } = useTranslation();
@@ -229,7 +228,7 @@ const AdminDashboard: React.FC = () => {
                                 </div>
                             ))}
                         {users.length === 0 && (
-                            <div className="empty-state">
+                            <div className={EMPTY}>
                                 <p>No users yet. Create some users to get started!</p>
                             </div>
                         )}
@@ -305,39 +304,40 @@ const AdminDashboard: React.FC = () => {
                 <h2 className={SECTION_TITLE}>📜 Global Activity Log</h2>
 
                 {/* Filters */}
-                <div className="filters-bar">
+                <div className={FILTERS}>
                     <select
                         onChange={(e) => setFilters((prev: TransactionFilters) => ({ ...prev, user_id: e.target.value ? Number(e.target.value) : undefined }))}
-                        className="filter-select"
+                        className={FILTER}
                         aria-label={t('admin.filterUser', 'Whose activity')}
                         value={filters.user_id || ''}
                     >
-                        <option value="">All Users</option>
-                        {users.map(u => <option key={u.id} value={u.id}>{u.nickname}</option>)}
+                        <option className={OPTION} value="">All Users</option>
+                        {users.map(u => <option className={OPTION} key={u.id} value={u.id}>{u.nickname}</option>)}
                     </select>
 
                     <select
                         onChange={(e) => setFilters((prev: TransactionFilters) => ({ ...prev, txn_type: e.target.value || undefined }))}
-                        className="filter-select"
+                        className={FILTER}
                         aria-label={t('admin.filterType', 'Kind of activity')}
                         value={filters.txn_type || ''}
                     >
-                        <option value="">All Activity</option>
-                        <option value="EARN">Earned</option>
-                        <option value="REDEEM">Redeemed</option>
+                        <option className={OPTION} value="">All Activity</option>
+                        <option className={OPTION} value="EARN">Earned</option>
+                        <option className={OPTION} value="REDEEM">Redeemed</option>
                     </select>
 
                     <input
                         type="text"
                         placeholder="Search description..."
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="filter-input"
+                        className={FILTER_SEARCH}
+                        aria-label="Search description"
                         value={searchTerm}
                     />
                 </div>
 
                 {transactions.length === 0 ? (
-                    <div className="empty-state">
+                    <div className={EMPTY}>
                         <p>No recent activity matching your filters.</p>
                     </div>
                 ) : (() => {
@@ -346,8 +346,8 @@ const AdminDashboard: React.FC = () => {
                     const totalPages = Math.ceil(transactions.length / TX_PAGE_SIZE);
                     return (
                         <>
-                            <div className="table-container">
-                                <table className="data-table">
+                            <div className={TABLE_WRAP}>
+                                <table className={TABLE}>
                                     <thead>
                                         <tr>
                                             <th>Date</th>
@@ -363,7 +363,7 @@ const AdminDashboard: React.FC = () => {
                                                 <td>{formatDate(tx.timestamp)}</td>
                                                 <td>{getUserName(tx.user_id)}</td>
                                                 <td>
-                                                    <span className={`badge ${tx.type === 'EARN' ? 'badge-success' : 'badge-warning'}`}>
+                                                    <span className={tx.type === 'EARN' ? BADGE_SUCCESS : BADGE_WARNING}>
                                                         {tx.type}
                                                     </span>
                                                 </td>

@@ -7,7 +7,7 @@ import TaskForm, { type TaskFormData } from '../../components/TaskForm';
 import ImportTasksModal from '../../components/ImportTasksModal';
 import { useToast } from '../../context/ToastContext';
 import { useTranslation } from 'react-i18next';
-import { BUTTON, BUTTON_SECONDARY, BUTTON_SMALL, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, TASK_GRID } from '../../ui';
+import { BUTTON, BUTTON_SECONDARY, BUTTON_SMALL, EMPTY, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTION_TITLE, TASK_GRID } from '../../ui';
 
 // Extracted sub-components (C2 decomposition)
 import DeleteTaskModal from './TaskManagement/DeleteTaskModal';
@@ -364,13 +364,13 @@ const TaskManagement: React.FC = () => {
             )}
 
             {tasks.length === 0 && !error && (
-                <div className="empty-state">
+                <div className={EMPTY}>
                     <p>No tasks yet. Create one to get started!</p>
                 </div>
             )}
 
             {error && (
-                <div className="empty-state border-danger!">
+                <div className={`${EMPTY} border-danger!`}>
                     <p role="alert" className="text-danger">⚠️ {error}</p>
                     <button className={BUTTON_SMALL} onClick={fetchData}>
                         Retry Loading

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User, Transaction } from '../../types';
+import { BADGE_SUCCESS, BADGE_WARNING, BUTTON_SECONDARY, CARD, EMPTY, EMPTY_ICON, FADE_IN, FILTER, FILTERS, FILTER_SEARCH, OPTION, TABLE, TABLE_WRAP } from '../../ui';
 
 export interface HistoryTabProps {
     users: User[];
@@ -32,47 +33,50 @@ export default function HistoryTab({
     };
 
     return (
-        <div className="tab-content fade-in">
-            <div className="glass-card history-panel">
-                <h2>📜 {t('dashboard.recentActivity', 'Recent Activity')}</h2>
+        <div className={FADE_IN}>
+            <div className={`${CARD} p-8`}>
+                <h2 className="mb-6 text-xl font-bold">📜 {t('dashboard.recentActivity', 'Recent Activity')}</h2>
 
                 {/* Filters */}
-                <div className="filters-bar">
+                <div className={FILTERS}>
                     <select
                         onChange={(e) => refreshTransactions({ user_id: e.target.value ? Number(e.target.value) : undefined }, true)}
-                        className="filter-select"
+                        className={FILTER}
+                        aria-label={t('admin.filterUser', 'Whose activity')}
                     >
-                        <option value="">{t('dashboard.allUsers', 'All Users')}</option>
-                        {users.map(u => <option key={u.id} value={u.id}>{u.nickname}</option>)}
+                        <option className={OPTION} value="">{t('dashboard.allUsers', 'All Users')}</option>
+                        {users.map(u => <option className={OPTION} key={u.id} value={u.id}>{u.nickname}</option>)}
                     </select>
 
                     <select
                         onChange={(e) => refreshTransactions({ txn_type: e.target.value || undefined }, true)}
-                        className="filter-select"
+                        className={FILTER}
+                        aria-label={t('admin.filterType', 'Kind of activity')}
                     >
-                        <option value="">{t('dashboard.allActivity', 'All Activity')}</option>
-                        <option value="EARN">{t('dashboard.earned', 'Earned')}</option>
-                        <option value="REDEEM">{t('dashboard.redeemed', 'Redeemed')}</option>
+                        <option className={OPTION} value="">{t('dashboard.allActivity', 'All Activity')}</option>
+                        <option className={OPTION} value="EARN">{t('dashboard.earned', 'Earned')}</option>
+                        <option className={OPTION} value="REDEEM">{t('dashboard.redeemed', 'Redeemed')}</option>
                     </select>
 
                     <input
                         type="text"
                         placeholder={t('dashboard.search', 'Search...')}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="filter-input"
+                        className={FILTER_SEARCH}
+                        aria-label={t('dashboard.search', 'Search...')}
                         value={searchTerm}
                     />
                 </div>
 
                 {transactions.length === 0 ? (
-                    <div className="empty-state">
-                        <div className="empty-state-icon">📭</div>
+                    <div className={EMPTY}>
+                        <div className={EMPTY_ICON}>📭</div>
                         <h3>{t('dashboard.noHistoryFound', 'No History Found')}</h3>
                         <p>{t('dashboard.noActivityMatchingFilters', 'No recent activity matching your filters.')}</p>
                     </div>
                 ) : (
-                    <div className="table-container">
-                        <table className="data-table">
+                    <div className={TABLE_WRAP}>
+                        <table className={TABLE}>
                             <thead>
                                 <tr>
                                     <th>{t('history.time')}</th>
@@ -88,11 +92,11 @@ export default function HistoryTab({
                                         <td>{formatDate(tx.timestamp)}</td>
                                         <td><strong>{getUserName(tx.user_id)}</strong></td>
                                         <td>
-                                            <span className={`badge ${tx.type === 'EARN' ? 'badge-success' : 'badge-warning'}`}>
+                                            <span className={tx.type === 'EARN' ? BADGE_SUCCESS : BADGE_WARNING}>
                                                 <span aria-hidden="true">{tx.type === 'EARN' ? '📈 ' : '📉 '}</span>{tx.type === 'EARN' ? t('dashboard.earnType', 'EARN') : t('dashboard.redeemType', 'REDEEM')}
                                             </span>
                                         </td>
-                                        <td className={tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}>
+                                        <td className={`font-semibold ${tx.awarded_points >= 0 ? 'text-success' : 'text-danger'}`}>
                                             {tx.awarded_points > 0 ? '+' : ''}{tx.awarded_points}
                                         </td>
                                         <td>
@@ -103,8 +107,8 @@ export default function HistoryTab({
                             </tbody>
                         </table>
                         {hasMoreHistory && (
-                            <div className="load-more-wrapper">
-                                <button className="btn btn-secondary" onClick={loadMoreHistory}>
+                            <div className="py-4 text-center">
+                                <button className={BUTTON_SECONDARY} onClick={loadMoreHistory}>
                                     {t('dashboard.loadMore', 'Load More')}
                                 </button>
                             </div>

@@ -19,6 +19,7 @@ const POINTS = 'mb-6 flex items-center justify-between rounded-[var(--app-radius
 const dot = (online: boolean) =>
     `h-1.5 w-1.5 rounded-full ${online ? 'bg-success shadow-[0_0_4px_var(--fh-success)]' : 'animate-[pulse-dot_2s_infinite] bg-danger'}`;
 import { ADMIN_ROLE_NAME } from '../constants';
+import { OUTLINED } from '../ui';
 
 const DashboardLayout: React.FC = () => {
     const { currentUser, logout: onLogout } = useUser();
@@ -219,7 +220,7 @@ const DashboardLayout: React.FC = () => {
                             <span className="text-sm text-muted">{t('common.points')}</span>
                             <span className="text-lg font-bold text-warning">{currentUser.current_points}</span>
                         </div>
-                        <button className="btn btn-secondary w-full justify-center text-sm" onClick={onLogout}>
+                        <button className={`${OUTLINED} w-full px-6 py-4 text-sm`} onClick={onLogout}>
                             {t('navigation.logout')}
                         </button>
                     </div>
@@ -230,7 +231,7 @@ const DashboardLayout: React.FC = () => {
                         <span className="text-sm text-muted">{t('common.points')}</span>
                         <span className="text-lg font-bold text-warning">{currentUser.current_points}</span>
                     </div>
-                    <button className="btn btn-secondary w-full justify-center text-sm" onClick={onLogout}>
+                    <button className={`${OUTLINED} w-full px-6 py-4 text-sm`} onClick={onLogout}>
                         {t('navigation.logout')}
                     </button>
                 </div>

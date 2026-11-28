@@ -17,9 +17,32 @@ const CLEAN = [
     'components/ImportTasksModal.tsx',
     'pages/admin/RoleManagement.tsx',
     'pages/admin/AnalyticsDashboard.tsx',
+    'components/FamilyDashboard.tsx',
+    'components/FamilyDashboard/TasksTab.tsx',
+    'components/FamilyDashboard/RedeemTab.tsx',
+    'components/FamilyDashboard/HistoryTab.tsx',
+    'components/FamilyDashboard/ClaimModal.tsx',
+    'components/FamilyDashboard/SplitRedeemModal.tsx',
+    'layouts/DashboardLayout.tsx',
+    'components/NoAccess.tsx',
+    'pages/NotFoundPage.tsx',
+    'App.tsx',
 ];
 
+// The shared classes moved to ui.ts (part 5): no component uses them any more
+const SHARED = ['btn', 'btn-primary', 'btn-secondary', 'btn-success', 'btn-small', 'empty-state', 'empty-state-icon', 'data-table',
+    'table-container', 'filters-bar', 'filter-select', 'filter-input', 'badge', 'badge-success', 'badge-warning', 'tab-btn',
+    'tasks-grid', 'rewards-grid', 'task-card', 'task-info', 'task-points', 'reward-card', 'reward-cost', 'modal-actions',
+    'fade-in', 'glass-panel', 'page-container', 'page-header', 'page-title', 'page-subtitle', 'section', 'dashboard-sections'];
+
 describe('files on the theme roles', () => {
+    it.each(CLEAN)('%s uses none of the old shared classes', (file) => {
+        const text = fs.readFileSync(`${process.cwd()}/src/${file}`, 'utf8');
+        const classes = [...text.matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)]
+            .flatMap(m => (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, ' ').split(/\s+/));
+        expect(classes.filter(c => SHARED.includes(c))).toEqual([]);
+    });
+
     it.each(CLEAN)('%s has no fixed colours', (file) => {
         const path = `${process.cwd()}/src/${file}`;
         expect(problems(path, fs.readFileSync(path, 'utf8'))).toEqual([]);
