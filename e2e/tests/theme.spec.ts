@@ -29,3 +29,11 @@ test('the family dashboard shows the default theme', async ({ page }) => {
     // Applied by the page (written to storage), not only the start script's fallback for an unknown name
     await expect.poll(() => page.evaluate(() => localStorage.getItem('family-theme'))).toBe('aurora');
 });
+
+// Tailwind's spacing utilities work next to the old CSS (its reset is in the base layer, not above every layer)
+test('Tailwind spacing utilities take effect', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/settings');
+    const spaced = page.locator('.mt-4.pt-4').first();
+    await expect(spaced).toBeVisible();
+    await expect.poll(() => spaced.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
+});

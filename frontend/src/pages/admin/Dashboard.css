@@ -119,7 +119,7 @@
     align-items: center;
     background: rgba(0, 0, 0, 0.2);
     padding: var(--spacing-md);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
 }
 
 .stat-item .label {
@@ -164,7 +164,7 @@
     width: 48px;
     height: 48px;
     background: rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -186,7 +186,7 @@
     align-items: center;
     background: rgba(255, 215, 0, 0.1);
     padding: 8px 12px;
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     border: 1px solid rgba(255, 215, 0, 0.3);
 }
 
@@ -268,7 +268,7 @@
 .multiplier-section {
     background: rgba(0, 0, 0, 0.2);
     padding: var(--spacing-md);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     margin-bottom: var(--spacing-md);
 }
 
@@ -341,7 +341,7 @@
     border: 1px solid rgba(72, 187, 120, 0.4);
     color: #48bb78;
     padding: var(--spacing-md);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     text-align: center;
 }
 
@@ -354,7 +354,7 @@
     overflow-x: auto;
     width: 100%;
     margin-top: var(--spacing-md);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     /* Soft shadow for depth */
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
@@ -385,11 +385,11 @@
 }
 
 .data-table th:first-child {
-    border-top-left-radius: var(--radius-md);
+    border-top-left-radius: var(--app-radius-md);
 }
 
 .data-table th:last-child {
-    border-top-right-radius: var(--radius-md);
+    border-top-right-radius: var(--app-radius-md);
 }
 
 .data-table tbody tr {
@@ -427,7 +427,7 @@
     margin-bottom: var(--spacing-lg);
     background: rgba(0, 0, 0, 0.2);
     padding: var(--spacing-md);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     align-items: center;
     flex-wrap: wrap;
     /* Responsive wrapping */
@@ -437,7 +437,7 @@
 .filter-input {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--field-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--app-radius-sm);
     padding: 0.6rem 1rem;
     /* Slightly larger padding */
     color: var(--text-primary);

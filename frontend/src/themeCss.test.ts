@@ -1,0 +1,49 @@
+/// <reference types="node" />
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Read from disk: Vitest hands CSS imported with ?raw over empty
+const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+const indexCss = read('index.css');
+const sharedCss = read('styles/SharedDashboard.css');
+const layoutCss = read('layouts/DashboardLayout.css');
+const appCss = read('App.css');
+const toastSource = read('components/ui/Toast.tsx');
+const toastContainerSource = read('components/ui/ToastContainer.tsx');
+
+// The move to the family look (themes 2026-11-28, family-chore part 1): traps the next parts would build on
+const PALETTE = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring)-(?:slate|gray|red|green|blue|yellow|amber|emerald)-\d{2,3}(?:\/\d+)?(?![\w-])/;
+
+describe('the old CSS next to Tailwind and the theme', () => {
+    it('reads the files', () => {
+        expect(indexCss).toContain(':root');
+    });
+
+    it('defines none of Tailwind\'s own variable names (rounded-lg, shadow-md would take the old values)', () => {
+        const root = indexCss.slice(indexCss.indexOf(':root {'), indexCss.indexOf('}', indexCss.indexOf(':root {')));
+        expect(root).not.toMatch(/--(radius|shadow)-(xs|sm|md|lg|xl|2xl)\s*:/);
+    });
+
+    it('keeps its resets in the base layer, so Tailwind utilities (m-*, p-*) can win over them', () => {
+        const unlayered = indexCss.replace(/@layer[^{;]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+        expect(unlayered).not.toMatch(/(^|\n)\*\s*\{/);
+        expect(unlayered).not.toMatch(/(^|\n)body\s*\{/);
+    });
+
+    it('draws the titles with a text gradient readable on the page (the button gradient is too dark: <3:1)', () => {
+        for (const css of [sharedCss, layoutCss, appCss]) {
+            for (const rule of css.match(/\.(page|app)-title\s*\{[^}]*\}/g) ?? []) {
+                expect(rule).not.toContain('var(--primary-gradient)');
+            }
+        }
+        expect(indexCss).toMatch(/--title-gradient:\s*linear-gradient\([^;]*var\(--fh-accent-3\)[^;]*var\(--fh-accent-2\)/);
+    });
+
+    it('shows toasts in the theme\'s roles (no light palette boxes on the dark page)', () => {
+        expect(toastSource).not.toMatch(PALETTE);
+        expect(toastContainerSource).not.toMatch(PALETTE);
+        // The close button has a name
+        expect(toastSource).toMatch(/aria-label=/);
+    });
+});

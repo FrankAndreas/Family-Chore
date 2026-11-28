@@ -26,7 +26,7 @@
     font-size: var(--font-size-2xl);
     font-weight: 800;
     margin-bottom: var(--spacing-lg);
-    background: var(--primary-gradient);
+    background: var(--title-gradient);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -159,7 +159,7 @@
     gap: var(--spacing-md);
     padding: var(--spacing-md);
     min-height: 44px; /* WCAG minimum touch target size */
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     color: var(--text-secondary);
     background: transparent;
     border: none;
@@ -202,7 +202,7 @@
     margin-bottom: var(--spacing-md);
     padding: var(--spacing-md);
     background: rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     border: 1px solid var(--border-color);
 }
 
@@ -455,7 +455,7 @@
     padding: var(--spacing-sm) var(--spacing-md);
     z-index: 1000;
     transition: top 0.2s ease-in-out;
-    border-radius: 0 0 var(--radius-md) 0;
+    border-radius: 0 0 var(--app-radius-md) 0;
     font-weight: 600;
     text-decoration: none;
 }

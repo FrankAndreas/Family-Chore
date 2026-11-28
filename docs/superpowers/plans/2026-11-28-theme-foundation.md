@@ -68,3 +68,24 @@ dashboard without login shows `aurora`).
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.**
 - [ ] **Step 4: Run** lint, unit tests, build, whole e2e (incl. axe) → PASS; after screenshots, compare by eye.
 - [ ] **Step 5: Commit** `feat(theme): Tailwind, the family look, and the old colours on the theme`
+
+## Left for parts 2–5 (final review of part 1)
+
+Old palette still written directly in the CSS (move to roles where each file is rewritten):
+- `#0f0f23` / `rgba(15,15,35,…)`: RewardHub.css:403 (`option`), DashboardLayout.css:347 (mobile drawer).
+- Old primary `rgba(102,126,234,…)` (focus rings, shadows → accent-3): index.css, DashboardLayout.css, Dashboard.css,
+  FamilyDashboard.css.
+- Light text literals (`#f0f0f0` …) → ink: RewardHub.css (12), NotificationCenter.css (2), LoadingSpinner.css (1).
+- `color: white` (page text → ink; on buttons → on-accent): FamilyDashboard.css, RewardHub.css, Heatmap.css, index.css,
+  DashboardLayout.css, Dashboard.css, NotificationCenter.css, UserDashboard.css, LoadingSpinner.css.
+- `rgba(255,255,255,…)` backgrounds (→ surface/hover) and borders (→ line) in 12 files; LanguageSwitcher.tsx:62 inline.
+- Variables used but never defined (resolve to nothing): `--bg-gradient`, `--card-bg`, `--glass-border`
+  (FamilyDashboard.css), `--bg-hover`, `--bg-secondary` (UserDashboard.css, ErrorBoundary.css), `--border-radius-md`
+  (DashboardLayout.css), `--color-primary`, `--color-text`, `--color-text-secondary` (NotificationCenter.css — Tailwind's
+  `--color-*` namespace), `--error`, `--primary` (TaskForm.css).
+- Contrast outside axe's reach: `.dashboard-toast` and FamilyDashboard `.btn-success` (white on a light green gradient,
+  ~1.6:1); Modal.css's 95 % white panel with light inherited text; heatmap empty cells below 3:1.
+- Same-named classes the app defines over the package/Tailwind (`.glass-card`, `.btn-primary`, `.text-muted`, `.grid`,
+  `.container`, `.sr-only`, `.mt-sm` …): removed as their files are rewritten; buttons/inputs inherit the font only with
+  preflight (part 5) — until then `button, input, select` keep the browser's font.
+- The e2e spacing check (`theme.spec.ts`) finds `.mt-4.pt-4` on Settings: rewrite it when Settings moves.

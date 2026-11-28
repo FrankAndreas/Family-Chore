@@ -3,7 +3,7 @@
 .task-proof-img {
     width: 100%;
     height: auto;
-    border-radius: var(--radius-sm);
+    border-radius: var(--app-radius-sm);
     object-fit: cover;
     border: 1px solid var(--border-color);
 }
@@ -97,7 +97,7 @@
 .task-item-card {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     padding: var(--spacing-lg);
     display: flex;
     justify-content: space-between;
@@ -198,7 +198,7 @@
     padding: var(--spacing-md);
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
     transition: background 0.2s;
 }
 

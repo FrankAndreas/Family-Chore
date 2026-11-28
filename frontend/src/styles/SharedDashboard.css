@@ -13,7 +13,7 @@
     font-size: var(--font-size-3xl);
     font-weight: 700;
     margin-bottom: var(--spacing-xs);
-    background: var(--primary-gradient);
+    background: var(--title-gradient);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -91,7 +91,7 @@
     text-align: center;
     color: var(--text-secondary);
     background: rgba(0, 0, 0, 0.2);
-    border-radius: var(--radius-md);
+    border-radius: var(--app-radius-md);
 }
 
 .action-buttons {
