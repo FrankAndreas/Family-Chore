@@ -35,8 +35,10 @@ export default function TaskRoleGroup({
 
     return (
         <div className="role-group" style={{ marginBottom: '2rem' }}>
-            <h3 style={{
+            {/* h2 under the page's h1 (the task cards below are h3); the size of the h3 it was */}
+            <h2 style={{
                 color: titleColor,
+                fontSize: '1.17em',
                 marginBottom: '1rem',
                 display: 'flex',
                 alignItems: 'center',
@@ -51,7 +53,7 @@ export default function TaskRoleGroup({
                 }}>
                     {tasks.length} {t('common.tasks', 'tasks')}{subtitle ? ` • ${subtitle}` : ''}
                 </span>
-            </h3>
+            </h2>
             <div className="tasks-grid">
                 {tasks.map(task => (
                     <TaskCard
