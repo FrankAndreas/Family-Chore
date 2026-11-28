@@ -150,4 +150,13 @@ describe('pages load their data on mount', () => {
         fireEvent.click(screen.getByRole('button', { name: 'users.deleteData' }));
         expect(await screen.findByRole('dialog', { name: 'Delete User' })).toBeInTheDocument();
     });
+
+    // A title in the text gradient turns an emoji into a coloured block: the emoji sits outside the gradient
+    it('AnalyticsDashboard: the title emoji is not in the gradient text', async () => {
+        renderPage(<AnalyticsDashboard />);
+        const title = await screen.findByRole('heading', { level: 1 });
+        const emoji = [...title.querySelectorAll('*'), title].filter(e => e.textContent?.includes('📊'));
+        const inGradient = emoji.some(e => e.closest('.bg-clip-text') !== null);
+        expect(inGradient).toBe(false);
+    });
 });

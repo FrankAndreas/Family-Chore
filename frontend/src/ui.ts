@@ -24,7 +24,10 @@ export const ICON_BUTTON =
 // The page frame (was SharedDashboard.css; the admin pages in part 4, the child pages and Settings in part 5)
 export const PAGE = 'mx-auto max-w-[1200px] animate-[fadeIn_250ms_ease-out]';
 export const PAGE_HEADER = 'mb-12';
-export const PAGE_TITLE = 'mb-2 bg-[image:var(--title-gradient)] bg-clip-text text-[2rem] font-bold text-transparent';
+// Title text in the gradient; an emoji goes outside it (the gradient would fill the emoji's shape: a coloured block)
+export const TITLE_TEXT = 'bg-[image:var(--title-gradient)] bg-clip-text text-transparent';
+export const PAGE_TITLE_FRAME = 'mb-2 text-[2rem] font-bold';
+export const PAGE_TITLE = `${PAGE_TITLE_FRAME} ${TITLE_TEXT}`;
 export const PAGE_SUBTITLE = 'text-lg text-muted';
 export const SECTION = `${CARD} p-8`;
 export const SECTION_TITLE = 'mb-8 border-b border-line pb-4 text-xl font-bold';

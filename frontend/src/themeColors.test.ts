@@ -16,6 +16,7 @@ const CLEAN = [
     'components/TaskForm.tsx',
     'components/ImportTasksModal.tsx',
     'pages/admin/RoleManagement.tsx',
+    'pages/admin/AnalyticsDashboard.tsx',
 ];
 
 describe('files on the theme roles', () => {

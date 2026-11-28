@@ -13,9 +13,12 @@ import { useToast } from '../../context/ToastContext';
 import StatCards from '../../components/StatCards';
 import Heatmap from '../../components/Heatmap';
 import TimeRangeSelector from '../../components/TimeRangeSelector';
-import './AnalyticsDashboard.css';
+import { SERIES, chartTheme } from '../../chartColors';
+import { CARD, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE_FRAME, SHIMMER, TITLE_TEXT } from '../../ui';
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d'];
+const CHART_CARD = `${CARD} flex min-h-[400px] flex-col p-6 max-md:min-h-[350px]`;
+const CHART_TITLE = 'mb-6 flex items-center gap-2 text-xl font-bold text-ink';
+const SECTION_TITLE = 'flex items-center gap-2 text-xl font-bold text-ink';
 const INITIAL_HEATMAP_DAYS = 30;
 
 // Custom Tooltip for Pie Chart (declared outside the component so it isn't recreated on every render)
@@ -25,10 +28,10 @@ const CustomPieTooltip = ({ active, payload }: { active?: boolean; payload?: any
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         return (
-            <div className="custom-tooltip">
-                <p className="label">{`${data.name}`}</p>
-                <p className="intro">{`${t('analytics.points')}: ${data.value}`}</p>
-                <p className="intro">{`${data.role}`}</p>
+            <div className="max-w-[90vw] rounded-lg border border-line bg-surface-strong p-2.5 whitespace-normal shadow-card backdrop-blur-glass">
+                <p className="mb-1 font-semibold text-ink">{`${data.name}`}</p>
+                <p className="text-sm text-muted">{`${t('analytics.points')}: ${data.value}`}</p>
+                <p className="text-sm text-muted">{`${data.role}`}</p>
             </div>
         );
     }
@@ -97,26 +100,29 @@ const AnalyticsDashboard: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="page-container analytics-dashboard fade-in">
-                <header className="page-header mb-4">
+            <div className={`${PAGE} pb-8`}>
+                <header className={PAGE_HEADER}>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-64" />
                 </header>
 
                 {/* Summary Stat Cards */}
-                <div className="stats-grid" style={{ marginBottom: '2rem' }}>
+                <div className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-8">
                     <SkeletonLoader type="card" count={4} />
                 </div>
 
-                <div className="analytics-grid">
-                    <div className="glass-panel chart-card" style={{ minHeight: '400px' }}>
+                <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6 max-md:grid-cols-1">
+                    <div className={CHART_CARD}>
                         <SkeletonLoader type="title" className="mb-4" />
-                        <SkeletonLoader type="card" className="h-full" style={{ minHeight: '300px' }} />
+                        <SkeletonLoader type="card" className="h-full min-h-[300px]" />
                     </div>
                 </div>
             </div>
         );
     }
+
+    // The theme's colours for axes, grid and tooltip, read at render time (a theme change re-renders the page)
+    const chart = chartTheme();
 
     // Extract unique user names from weekly data keys (excluding 'date') for BarChart lines
     const allKeys = weeklyData.reduce((keys, entry) => {
@@ -129,42 +135,41 @@ const AnalyticsDashboard: React.FC = () => {
     }, [] as string[]);
 
     return (
-        <div className="page-container analytics-dashboard fade-in">
-            <header className="page-header">
-                <div>
-                    <h1 className="page-title">📊 {t('analytics.title')}</h1>
-                    <p className="page-subtitle">{t('analytics.subtitle')}</p>
-                </div>
+        <div className={`${PAGE} pb-8`}>
+            <header className={PAGE_HEADER}>
+                <h1 className={PAGE_TITLE_FRAME}><span aria-hidden="true">📊</span> <span className={TITLE_TEXT}>{t('analytics.title')}</span></h1>
+                <p className={PAGE_SUBTITLE}>{t('analytics.subtitle')}</p>
             </header>
 
             {/* Summary Stat Cards */}
             <StatCards summary={summaryData} />
 
-            <div className="analytics-grid">
+            <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6 max-md:grid-cols-1">
                 {/* Weekly Activity Chart */}
-                <div className="glass-panel chart-card">
-                    <h2>📅 {t('analytics.weekly_activity')}</h2>
-                    <div className="chart-container">
+                <div className={CHART_CARD}>
+                    <h2 className={CHART_TITLE}>📅 {t('analytics.weekly_activity')}</h2>
+                    <div className="relative min-h-[300px] w-full flex-1">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
                                 data={weeklyData}
                                 margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
                             >
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="date" stroke="#ccc" />
-                                <YAxis stroke="#ccc" />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chart.grid} />
+                                <XAxis dataKey="date" stroke={chart.axis} tick={{ fill: chart.axis, fontSize: 12 }} />
+                                <YAxis stroke={chart.axis} tick={{ fill: chart.axis, fontSize: 12 }} />
                                 <Tooltip
-                                    contentStyle={{ backgroundColor: '#1a1a2e', borderColor: '#333', color: '#fff' }}
-                                    itemStyle={{ color: '#fff' }}
-                                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                                    contentStyle={{ backgroundColor: chart.tooltip, borderColor: chart.grid, color: chart.text, backdropFilter: chart.blur }}
+                                    labelStyle={{ color: chart.text }}
+                                    itemStyle={{ color: chart.text }}
+                                    cursor={{ fill: chart.cursor }}
                                 />
-                                <Legend />
+                                <Legend formatter={(value) => <span style={{ color: chart.text }}>{value}</span>} />
                                 {allKeys.map((key, index) => (
                                     <Bar
                                         key={key}
                                         dataKey={key}
                                         stackId="a"
-                                        fill={COLORS[index % COLORS.length]}
+                                        fill={SERIES[index % SERIES.length]}
                                         name={key}
                                         animationDuration={1500}
                                     />
@@ -175,9 +180,9 @@ const AnalyticsDashboard: React.FC = () => {
                 </div>
 
                 {/* Fairness / Distribution Chart */}
-                <div className="glass-panel chart-card">
-                    <h2>⚖️ {t('analytics.fairness_distribution')}</h2>
-                    <div className="chart-container">
+                <div className={CHART_CARD}>
+                    <h2 className={CHART_TITLE}>⚖️ {t('analytics.fairness_distribution')}</h2>
+                    <div className="relative min-h-[300px] w-full flex-1">
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
@@ -185,14 +190,18 @@ const AnalyticsDashboard: React.FC = () => {
                                     cx="50%"
                                     cy="50%"
                                     labelLine={false}
-                                    label={({ name, percent }) => `${name} ${(percent ? percent * 100 : 0).toFixed(0)}%`}
+                                    label={({ name, percent, x, y, textAnchor }) => (
+                                        <text x={x} y={y} textAnchor={textAnchor} dominantBaseline="central" fill={chart.text} fontSize={12}>
+                                            {`${name} ${(percent ? percent * 100 : 0).toFixed(0)}%`}
+                                        </text>
+                                    )}
                                     outerRadius={100}
-                                    fill="#8884d8"
+                                    fill={SERIES[0]}
                                     dataKey="value"
                                     animationDuration={1500}
                                 >
                                     {distributionData.map((_entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        <Cell key={`cell-${index}`} fill={SERIES[index % SERIES.length]} />
                                     ))}
                                 </Pie>
                                 <Tooltip content={<CustomPieTooltip />} />
@@ -204,9 +213,9 @@ const AnalyticsDashboard: React.FC = () => {
 
             {/* Family Progress Heatmap */}
             {heatmapData && heatmapData.users.length === 0 && (
-                <section className="heatmap-section">
-                    <div className="heatmap-section__header">
-                        <h2 className="section-title">
+                <section className="mt-8">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className={SECTION_TITLE}>
                             🗓️ {t('analytics.family_heatmap', { days: heatmapDays })}
                         </h2>
                         <TimeRangeSelector
@@ -214,15 +223,15 @@ const AnalyticsDashboard: React.FC = () => {
                             onChange={handleTimeRangeChange}
                         />
                     </div>
-                    <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                    <div className={`${CARD} p-8 text-center text-muted`}>
                         <p>{t('analytics.no_tasks')}</p>
                     </div>
                 </section>
             )}
             {heatmapData && heatmapData.users.length > 0 && (
-                <section className="heatmap-section">
-                    <div className="heatmap-section__header">
-                        <h2 className="section-title">
+                <section className="mt-8">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className={SECTION_TITLE}>
                             🗓️ {t('analytics.family_heatmap', { days: heatmapDays, defaultValue: 'Family Progress (Last {{days}} Days)' })}
                         </h2>
                         <TimeRangeSelector
@@ -231,14 +240,14 @@ const AnalyticsDashboard: React.FC = () => {
                         />
                     </div>
                     {heatmapLoading ? (
-                        <div className="glass-panel" style={{ minHeight: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <div style={{ width: '100%', padding: '2rem' }}>
+                        <div className={`${CARD} flex min-h-[300px] items-center justify-center`}>
+                            <div className="w-full p-8">
                                 <SkeletonLoader type="title" className="mb-4" />
-                                <div style={{ display: 'flex', gap: '8px' }}>
+                                <div className="flex gap-2">
                                     {Array.from({ length: 12 }).map((_, i) => (
-                                        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div key={i} className="flex flex-col gap-2">
                                             {Array.from({ length: 7 }).map((_, j) => (
-                                                <div key={j} style={{ width: '15px', height: '15px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)' }} />
+                                                <div key={j} className={`h-[15px] w-[15px] rounded ${SHIMMER}`} />
                                             ))}
                                         </div>
                                     ))}
@@ -246,7 +255,7 @@ const AnalyticsDashboard: React.FC = () => {
                             </div>
                         </div>
                     ) : (
-                        <div className="heatmap-grid-container">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4 overflow-x-auto">
                             {heatmapData.users.map(user => (
                                 <Heatmap
                                     key={user.user_id}
