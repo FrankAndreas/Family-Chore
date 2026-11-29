@@ -104,6 +104,8 @@ jobs:
       # the test only skips there
       - name: Theme list matches the package
         run: |
+          # pipefail: a failing pytest must fail the step, not the tee after it
+          set -o pipefail
           pip install -r backend/requirements-dev.txt
           pytest tests/unit/test_themes.py -rs | tee "$RUNNER_TEMP/themes.txt"
           ! grep -q SKIPPED "$RUNNER_TEMP/themes.txt"

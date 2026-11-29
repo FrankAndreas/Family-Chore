@@ -341,3 +341,23 @@ for (const theme of ['light', 'pastel']) test(`the family dashboard (${theme})`,
         await request.put('http://localhost:8160/settings/theme/family', { headers, data: { theme: 'aurora' } });
     }
 });
+
+// A day with one chore must not look weaker than a day with none (an outline) on a white card: every filled day has
+// a success outline too (final review 2026-11-29)
+test('a light day in the heatmap stays visible on white', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    const task = `Blumen ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
+        description: 'Giessen', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    await request.post('http://localhost:8160/daily-reset/', { headers });
+    const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
+    const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
+    expect((await request.post(`http://localhost:8160/tasks/${mine!.id}/complete`, { headers })).ok()).toBe(true);
+    await showTheme(page, 'light');
+    await login(page, parent, '/admin/analytics');
+    const day = page.getByRole('button', { name: /: 1 task/ }).first();
+    await expect(day).toBeVisible();
+    expect(await day.evaluate(e => getComputedStyle(e).borderTopWidth)).not.toBe('0px');
+});
