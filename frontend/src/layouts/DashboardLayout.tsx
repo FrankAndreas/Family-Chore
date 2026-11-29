@@ -11,7 +11,7 @@ import Modal from '../components/Modal';
 // sidebar is a bar that opens into a nearly solid drawer
 const NAV_ITEM =
     'flex min-h-11 cursor-pointer items-center gap-6 rounded-[var(--app-radius-md)] border-0 p-6 text-left text-base transition focus-visible:text-ink focus-visible:shadow-[inset_0_0_0_2px_var(--fh-accent-3)] focus-visible:outline-none max-md:border-b max-md:border-line max-md:px-0 max-md:py-6 max-md:text-[1.1rem]';
-const NAV_ACTIVE = 'border-l-[3px] border-l-accent-3 bg-accent-3/10 font-semibold text-accent-3';
+const NAV_ACTIVE = 'border-l-[3px] border-l-accent-3 bg-accent-3/10 font-semibold text-ink';
 const NAV_IDLE = 'bg-transparent text-muted hover:translate-x-1 hover:bg-hover hover:text-ink';
 const SECTION_TITLE = 'mt-6 mb-2 pl-4 text-xs font-semibold tracking-[1px] text-muted uppercase';
 const POINTS = 'mb-6 flex items-center justify-between rounded-[var(--app-radius-md)] border border-line bg-hover p-6';

@@ -87,3 +87,23 @@ def test_daily_reset_past_date(db_session):
     scheduler.set_last_reset_date(db_session, yesterday)
 
     assert scheduler.is_reset_needed(db_session) is True
+
+
+def test_set_system_setting_when_another_request_created_it_first(db_session, monkeypatch):
+    # Two first page loads ask for the default language at once and both create it: the second must not fail
+    # (UNIQUE system_settings.key, seen in the browser tests 2026-11-29)
+    from backend import crud
+
+    crud.set_system_setting(db_session, "default_language", "de")
+    real = crud.get_system_setting
+    calls = {"n": 0}
+
+    def unseen_once(db, key):
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real(db, key)
+
+    monkeypatch.setattr(crud, "get_system_setting", unseen_once)
+    setting = crud.set_system_setting(db_session, "default_language", "en")
+    assert setting.value == "en"
+    monkeypatch.undo()
+    assert crud.get_system_setting(db_session, "default_language").value == "en"

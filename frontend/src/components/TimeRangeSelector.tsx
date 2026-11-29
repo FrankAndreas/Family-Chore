@@ -33,7 +33,7 @@ const TimeRangeSelector: React.FC<TimeRangeSelectorProps> = ({ selectedDays, onC
                     <button
                         key={opt.value}
                         aria-pressed={selectedDays === opt.value}
-                        className={`cursor-pointer rounded-md border-0 px-3.5 py-1 text-[0.8rem] transition-colors max-[480px]:px-2.5 max-[480px]:text-xs ${selectedDays === opt.value ? 'bg-accent/25 font-semibold text-accent hover:bg-accent/35' : 'bg-transparent font-medium text-muted hover:bg-hover hover:text-ink'}`}
+                        className={`cursor-pointer rounded-md border-0 px-3.5 py-1 text-[0.8rem] transition-colors max-[480px]:px-2.5 max-[480px]:text-xs ${selectedDays === opt.value ? 'bg-accent/25 font-semibold text-ink hover:bg-accent/35' : 'bg-transparent font-medium text-muted hover:bg-hover hover:text-ink'}`}
                         onClick={() => onChange(opt.value)}
                     >
                         {opt.label}

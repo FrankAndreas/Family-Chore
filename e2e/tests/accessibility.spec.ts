@@ -17,9 +17,21 @@ async function noViolations(page: Page, state: string) {
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), state).toEqual([]);
 }
 
-test('a parent\'s pages', async ({ page, request }) => {
+// Every theme (light themes design 2026-11-29): only the person's theme in the answer the page sees is changed
+const THEMES = ['aurora', 'light', 'pastel'];
+async function showTheme(page: Page, theme: string) {
+    await page.route('**/users/me', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme } });
+    });
+}
+
+for (const theme of THEMES) test(`a parent's pages (${theme})`, async ({ page, request }) => {
     test.setTimeout(120_000);
+    await showTheme(page, theme);
     const errors = await login(page, await newPerson(request, 'PARENT'));
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page).toHaveURL(/\/admin$/);
     for (const path of ['/admin', '/admin/users', '/admin/tasks', '/admin/roles', '/admin/analytics', '/dashboard', '/rewards', '/settings', '/family-dashboard']) {
         await page.goto(path);
@@ -28,8 +40,10 @@ test('a parent\'s pages', async ({ page, request }) => {
     expect(errors).toEqual([]);
 });
 
-test('a child\'s pages', async ({ page, request }) => {
+for (const theme of THEMES) test(`a child's pages (${theme})`, async ({ page, request }) => {
+    await showTheme(page, theme);
     const errors = await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const path of ['/dashboard', '/rewards', '/settings']) {
         await page.goto(path);
         await noViolations(page, path);
@@ -277,4 +291,21 @@ test('focus after deleting a reward', async ({ page, request }) => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name, exact: true })).toBeHidden();
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
+});
+
+// The task cards' schedule chips are tinted by role: readable on white too (light themes design 2026-11-29)
+for (const theme of ['light', 'pastel']) test(`the task cards' chips (${theme})`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    for (const [prefix, schedule_type] of [['Giessen', 'daily'], ['Putzen', 'weekly'], ['Fenster', 'recurring']] as const) {
+        const made = await request.post('http://localhost:8160/tasks/', { headers, data: {
+            name: `${prefix} ${theme} ${Date.now().toString(36)}`, description: 'Eine Aufgabe', base_points: 5, schedule_type,
+            default_due_time: schedule_type === 'weekly' ? 'Monday' : '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } });
+        expect(made.ok()).toBe(true);
+    }
+    await showTheme(page, theme);
+    await login(page, parent, '/admin/tasks');
+    await expect(page.getByText('Daily').first()).toBeVisible();
+    await noViolations(page, '/admin/tasks');
 });

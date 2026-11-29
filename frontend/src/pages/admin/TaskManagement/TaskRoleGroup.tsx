@@ -3,10 +3,11 @@ import type { Task, Role } from '../../../types';
 import { TASK_GRID } from '../../../ui';
 import TaskCard, { type ScheduleInfo } from './TaskCard';
 
-// The family's tasks in the success colour, a role's in accent-3 (full class names, so Tailwind finds them)
+// The family's tasks in the success colour, a role's in accent-3 (full class names, so Tailwind finds them); the count
+// in ink on the tint, which a coloured text doesn't reach on white (light themes 2026-11-29)
 const TONES = {
-    family: { title: 'text-success', chip: 'bg-success/20' },
-    role: { title: 'text-accent-3', chip: 'bg-accent-3/20' },
+    family: { title: 'text-success', chip: 'bg-success/20 text-ink' },
+    role: { title: 'text-accent-3', chip: 'bg-accent-3/20 text-ink' },
 };
 
 interface TaskRoleGroupProps {

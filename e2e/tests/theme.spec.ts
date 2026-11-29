@@ -119,3 +119,17 @@ test('a locked reward names its tier', async ({ page, request }) => {
     const card = page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
     await expect(card.getByText(/Locked/)).toHaveText(/Locked \(Reach Gold tier\)/);
 });
+
+// On a white card a 1px border changing colour is hard to see: a focused field also gets a ring (light themes design)
+test('a focused field shows a ring in the light themes', async ({ page, request }) => {
+    await page.route('**/users/me', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme: 'light' } });
+    });
+    await login(page, await newPerson(request, 'PARENT'), '/settings');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const field = page.locator('input:not([type=hidden]), select').first();
+    await field.focus();
+    await expect.poll(() => field.evaluate(e => getComputedStyle(e).boxShadow)).toMatch(/rgb.*\dpx/);
+});
