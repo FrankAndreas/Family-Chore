@@ -57,7 +57,7 @@ const PhotoDropzone: React.FC<PhotoDropzoneProps> = ({ instanceId, photo, onPhot
     return (
         <div className="mt-4">
             <label
-                className="mx-auto flex w-full max-w-sm cursor-pointer flex-col items-center rounded-md border-2 border-dashed border-line-strong bg-surface p-6 transition hover:border-accent hover:bg-hover [&.drag-active]:border-accent [&.drag-active]:bg-hover"
+                className="mx-auto flex w-full max-w-sm cursor-pointer flex-col items-center rounded-md border-2 border-dashed border-line-strong bg-surface p-6 transition hover:border-accent hover:bg-hover has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent [&.drag-active]:border-accent [&.drag-active]:bg-hover"
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
@@ -66,7 +66,7 @@ const PhotoDropzone: React.FC<PhotoDropzoneProps> = ({ instanceId, photo, onPhot
                     type="file"
                     accept="image/*"
                     capture="environment"
-                    className="hidden"
+                    className="sr-only"
                     onChange={handleFileChange}
                 />
                 {photo ? (

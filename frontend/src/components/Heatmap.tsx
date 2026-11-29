@@ -1,3 +1,4 @@
+import { CARD } from '../ui';
 import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HeatmapDay, HeatmapDayDetails } from '../api';
@@ -90,7 +91,7 @@ const Heatmap: React.FC<HeatmapProps> = ({ days, nickname, userId }) => {
     ];
 
     return (
-        <div className="glass-panel mb-4 p-5">
+        <div className={`${CARD} mb-4 p-5`}>
             <h3 className="mt-0 mb-3 text-[1.1rem] font-semibold text-ink">{nickname}</h3>
 
             {/* Day-of-week labels */}

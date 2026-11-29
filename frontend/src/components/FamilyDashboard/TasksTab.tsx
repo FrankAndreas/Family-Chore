@@ -33,35 +33,37 @@ export default function TasksTab({
 
                 return (
                     <div key={user.id} className="mb-8">
-                        <button
-                            className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left text-ink"
-                            onClick={() => {
-                                setCollapsedUsers(prev => {
-                                    const next = new Set(prev);
-                                    if (next.has(user.id)) {
-                                        next.delete(user.id);
-                                    } else {
-                                        next.add(user.id);
-                                    }
-                                    return next;
-                                });
-                            }}
-                            aria-expanded={!isCollapsed}
-                            aria-controls={`user-tasks-${user.id}`}
-                        >
-                            <span
-                                className={`mr-2 inline-block transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
-                                aria-hidden="true"
+                        {/* A heading with its button inside (a heading inside a button isn't one for screen readers) */}
+                        <h3 className="mb-4 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
+                            <button
+                                type="button"
+                                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left font-[inherit] text-ink"
+                                onClick={() => {
+                                    setCollapsedUsers(prev => {
+                                        const next = new Set(prev);
+                                        if (next.has(user.id)) {
+                                            next.delete(user.id);
+                                        } else {
+                                            next.add(user.id);
+                                        }
+                                        return next;
+                                    });
+                                }}
+                                aria-expanded={!isCollapsed}
+                                aria-controls={`user-tasks-${user.id}`}
                             >
-                                ▾
-                            </span>
-                            <h3 className="mb-4 inline-flex items-center gap-2 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
+                                <span
+                                    className={`inline-block transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
+                                    aria-hidden="true"
+                                >
+                                    ▾
+                                </span>
                                 {user.nickname}
                                 <span className="text-base font-normal text-muted">
                                     ({userTasks.length})
                                 </span>
-                            </h3>
-                        </button>
+                            </button>
+                        </h3>
                         {!isCollapsed && (
                             <div className={CARD_GRID} id={`user-tasks-${user.id}`}>
                                 {userTasks.map(instance => (

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import UserDashboard from './UserDashboard';
 import { UserContext } from '../../context/UserContext';
 import type { UserContextType } from '../../context/UserContext';
@@ -51,7 +52,10 @@ const user = {
 const renderDashboard = () =>
     render(
         <UserContext.Provider value={{ currentUser: user, refreshUser: async () => {}, logout: () => {} } as unknown as UserContextType}>
-            <UserDashboard />
+            {/* The tab shown lives in the address */}
+            <MemoryRouter>
+                <UserDashboard />
+            </MemoryRouter>
         </UserContext.Provider>
     );
 

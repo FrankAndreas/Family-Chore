@@ -90,7 +90,10 @@ const DashboardLayout: React.FC = () => {
 
     const getBreadcrumbs = () => {
         const path = location.pathname;
-        if (path === '/dashboard') return [t('navigation.my_chores', 'MY CHORES'), t('navigation.tasks')];
+        if (path === '/dashboard') {
+            const tab = new URLSearchParams(location.search).get('tab') === 'history' ? t('navigation.history', 'History') : t('navigation.tasks');
+            return [t('navigation.my_chores', 'MY CHORES'), tab];
+        }
         if (path === '/rewards') return [t('navigation.my_chores', 'MY CHORES'), t('navigation.rewards')];
         if (path === '/settings') return [t('navigation.my_chores', 'MY CHORES'), t('navigation.settings')];
         if (path === '/admin') return [t('navigation.admin'), t('navigation.dashboard')];
