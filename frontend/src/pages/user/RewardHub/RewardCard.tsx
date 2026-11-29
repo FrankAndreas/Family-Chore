@@ -36,7 +36,7 @@ export default function RewardCard({
             : affordable ? 'animate-[affordable-glow_2s_ease-in-out_infinite] border-2 border-success/60 bg-success/5' : '';
 
     return (
-        <div className={`${CARD} relative p-6 transition hover:-translate-y-1 hover:shadow-card ${state}`}>
+        <div className={`${CARD} relative p-6 transition ${isLocked ? '' : 'hover:-translate-y-1 hover:shadow-card'} ${state}`}>
             {isLocked && (
                 <div className="absolute top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-[30px] bg-page/85 px-6 py-3 font-bold whitespace-nowrap text-ink shadow-card">
                     🔒 {t('rewards.card.locked_label', { tier: t(`rewards.tier_names.${reward.tier_level}`) })}
@@ -106,7 +106,8 @@ export default function RewardCard({
             )}
 
             {affordable && !isLocked && (
-                <div className="absolute right-4 bottom-4 rounded-xl bg-success px-3 py-1 text-xs font-semibold text-page shadow-card">{t('rewards.card.can_afford_badge')}</div>
+                // On the card's top edge, as the goal's badge: at the bottom it covered the Redeem button
+                <div className="absolute -top-3 left-5 rounded-xl bg-success px-3 py-1 text-xs font-semibold text-page shadow-card">{t('rewards.card.can_afford_badge')}</div>
             )}
         </div>
     );

@@ -66,8 +66,8 @@ export const TONE_WARNING = 'border-warning/30 bg-warning/15 text-warning';
 export const BADGE_SUCCESS = `${PILL} px-3 py-1 text-xs ${TONE_SUCCESS}`;
 export const BADGE_WARNING = `${PILL} px-3 py-1 text-xs ${TONE_WARNING}`;
 // Tabs: the chosen one in the button gradient
-const TAB = 'cursor-pointer rounded-xl border-0 px-6 py-3 font-[inherit] text-base text-ink transition';
-export const TAB_IDLE = `${TAB} bg-hover hover:bg-pressed`;
+const TAB = 'cursor-pointer rounded-xl border-0 px-6 py-3 font-[inherit] text-base transition';
+export const TAB_IDLE = `${TAB} bg-hover text-ink hover:bg-pressed`;
 export const TAB_ACTIVE = `${TAB} bg-[image:var(--primary-gradient)] text-on-accent shadow-card`;
 // The success fill is light: text on it in the page colour (white gave ~1.6:1)
 export const BUTTON_SUCCESS =

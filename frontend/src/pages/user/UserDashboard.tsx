@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useUser } from '../../context/UserContext';
 import { useTranslation } from 'react-i18next';
 import { getUserDailyTasks, completeTask, getTasks, getUserTransactions, uploadTaskPhoto } from '../../api';
@@ -24,7 +25,12 @@ const UserDashboard: React.FC = () => {
     const { currentUser, refreshUser } = useUser();
     const [tasks, setTasks] = useState<TaskInstanceWithDetails[]>([]);
     const [transactions, setTransactions] = useState<Transaction[]>([]);
-    const [activeTab, setActiveTab] = useState<'tasks' | 'history'>('tasks');
+    // The tab shown is in the address (?tab=history), so the breadcrumb names it and a reload keeps it
+    const [params, setParams] = useSearchParams();
+    const activeTab: 'tasks' | 'history' = params.get('tab') === 'history' ? 'history' : 'tasks';
+    const setActiveTab = useCallback((tab: 'tasks' | 'history') => {
+        setParams(tab === 'history' ? { tab: 'history' } : {}, { replace: true });
+    }, [setParams]);
     const TABS = ['tasks', 'history'] as const;
     const swipeHandlers = useSwipeTabs(TABS, activeTab, setActiveTab as (tab: string) => void);
     const [historyPage, setHistoryPage] = useState(1);

@@ -36,7 +36,7 @@ export default function RedeemTab({
                         <div className={CARD_GRID}>
                             {affordable.map(reward => (
                                 <div key={reward.id} className={`${CARD} flex min-h-[120px] flex-col justify-between p-6`}>
-                                    <div className="reward-info">
+                                    <div>
                                         <h4 className="mb-2 text-[1.2rem] font-bold">{reward.name}</h4>
                                         {reward.description && (
                                             <p className="mb-3 text-[0.9rem] text-muted">{reward.description}</p>

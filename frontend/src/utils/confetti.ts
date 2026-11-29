@@ -1,3 +1,4 @@
+import { TIER_COLORS } from '../pages/user/RewardHub/tiers';
 import confetti from 'canvas-confetti';
 
 export const triggerConfetti = () => {
@@ -10,14 +11,14 @@ export const triggerConfetti = () => {
             angle: 60,
             spread: 55,
             origin: { x: 0 },
-            colors: ['#cd7f32', '#c0c0c0', '#ffd700'], // Bronze, Silver, Gold colors
+            colors: Object.values(TIER_COLORS), // Bronze, Silver, Gold
         });
         confetti({
             particleCount: 5,
             angle: 120,
             spread: 55,
             origin: { x: 1 },
-            colors: ['#cd7f32', '#c0c0c0', '#ffd700'],
+            colors: Object.values(TIER_COLORS),
         });
 
         if (Date.now() < end) {
