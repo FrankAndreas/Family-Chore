@@ -8,8 +8,8 @@ import { BUTTON, BUTTON_SECONDARY, ERROR_BOX, FIELD, OPTION } from '../ui';
 const GRID = 'grid grid-cols-1 items-start gap-8 min-[481px]:grid-cols-2 md:grid-cols-3';
 const GROUP = 'flex flex-col gap-2';
 const LABEL = 'text-sm font-semibold text-ink';
-// The field; a field with an error gets the danger border (important: RewardHub.css's .form-group input rule leaks in
-// once the reward page was opened, until part 5)
+// The field; a field with an error gets the danger border (important: it replaces FIELD's own border colour, two border
+// colours on one element would leave the winner to the CSS order)
 const field = (error?: string) => (error ? `${FIELD} border-danger!` : FIELD);
 
 export interface TaskFormData {
@@ -153,7 +153,7 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     required
                     placeholder="e.g. Wash Dishes"
                 />
-                {nameError && <small className="mt-1 block text-danger!">{nameError}</small>}
+                {nameError && <small className="mt-1 block text-danger">{nameError}</small>}
             </div>
             <div className={GROUP}>
                 <label className={LABEL} htmlFor="taskDescription">{t('tasks.fields.description')}</label>
@@ -170,7 +170,7 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     required
                     placeholder="e.g. Load and start the dishwasher"
                 />
-                {descError && <small className="mt-1 block text-danger!">{descError}</small>}
+                {descError && <small className="mt-1 block text-danger">{descError}</small>}
             </div>
             <div className={GROUP}>
                 <label className={LABEL} htmlFor="taskBasePoints">{t('tasks.fields.basePoints')}</label>
@@ -188,7 +188,7 @@ const TaskForm: React.FC<TaskFormProps> = ({
                     max={1000}
                     required
                 />
-                {pointsError && <small className="mt-1 block text-danger!">{pointsError}</small>}
+                {pointsError && <small className="mt-1 block text-danger">{pointsError}</small>}
             </div>
             <div className={GROUP}>
                 <label className={LABEL} htmlFor="taskAssignedTo">{t('tasks.fields.assignedTo')}</label>
@@ -268,7 +268,7 @@ const TaskForm: React.FC<TaskFormProps> = ({
                                 max={365}
                                 required
                             />
-                            {minDaysError && <small className="mt-1 block text-danger!">{minDaysError}</small>}
+                            {minDaysError && <small className="mt-1 block text-danger">{minDaysError}</small>}
                             <small className="text-xs text-muted">
                                 {t('tasks.waitAtLeast')} <strong>{formData.recurrenceMinDays}</strong>{' '}
                                 {t('tasks.days_count', { count: formData.recurrenceMinDays })}{' '}

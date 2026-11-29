@@ -39,7 +39,8 @@ function files(dir) {
 }
 
 // Only when run (node scripts/check-colors.mjs), not when a test imports problems()
-const run = process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href;
+// (by its real path: a symlinked path to the script still counts as running it)
+const run = process.argv[1] && fs.realpathSync(new URL(import.meta.url)) === fs.realpathSync(process.argv[1]);
 if (!run) {
     // imported
 } else if (process.argv.includes('--self-test')) {

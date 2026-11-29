@@ -94,3 +94,15 @@ describe('the admin pages\' CSS is gone (part 4)', () => {
         expect(indexCss).not.toMatch(/\.modal-(overlay|content)\s*\{/);
     });
 });
+
+describe('index.css after the move (part 5)', () => {
+    it('imports all of Tailwind, base styles (preflight) included', () => {
+        expect(indexCss).toMatch(/@import\s+["']tailwindcss["'];/);
+        expect(indexCss).not.toMatch(/tailwindcss\/(theme|utilities)\.css/);
+    });
+
+    it('defines no classes of its own: the look is the theme and ui.ts', () => {
+        const withoutKeyframes = indexCss.replace(/@import[^;]*;/g, '').replace(/@keyframes[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(withoutKeyframes.match(/\.[a-zA-Z][\w-]*/g) ?? []).toEqual([]);
+    });
+});
