@@ -13,7 +13,7 @@ import { useToast } from '../../context/ToastContext';
 import StatCards from '../../components/StatCards';
 import Heatmap from '../../components/Heatmap';
 import TimeRangeSelector from '../../components/TimeRangeSelector';
-import { SERIES, chartTheme } from '../../chartColors';
+import { chartTheme } from '../../chartColors';
 import { CARD, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE_FRAME, SHIMMER, TITLE_TEXT } from '../../ui';
 
 const CHART_CARD = `${CARD} flex min-h-[400px] flex-col p-6 max-md:min-h-[350px]`;
@@ -172,7 +172,7 @@ const AnalyticsDashboard: React.FC = () => {
                                         key={key}
                                         dataKey={key}
                                         stackId="a"
-                                        fill={SERIES[index % SERIES.length]}
+                                        fill={chart.series[index % chart.series.length]}
                                         name={key}
                                         animationDuration={1500}
                                     />
@@ -199,12 +199,12 @@ const AnalyticsDashboard: React.FC = () => {
                                         </text>
                                     )}
                                     outerRadius={100}
-                                    fill={SERIES[0]}
+                                    fill={chart.series[0]}
                                     dataKey="value"
                                     animationDuration={1500}
                                 >
                                     {pieData.map((_entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={SERIES[index % SERIES.length]} />
+                                        <Cell key={`cell-${index}`} fill={chart.series[index % chart.series.length]} />
                                     ))}
                                 </Pie>
                                 <Tooltip content={<CustomPieTooltip />} />
