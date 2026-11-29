@@ -407,3 +407,71 @@ def test_a_look_the_kept_login_lags_behind_is_refreshed_once(hub_client, family_
     for _ in range(3):
         assert me(hub_client).status_code == 200
     assert len(calls) <= 1
+
+
+# The person's colour (person colours design 2026-11-29)
+
+def test_colour_follows_the_hub(hub_client, family_hub):
+    family_hub.add("Mia", "CHILD", color="#f97316")
+    hub.client.forget()
+    hub_people.forget()
+    assert me(hub_client, "Mia").json()["color"] == "#f97316"
+    listed = {u["nickname"]: u["color"] for u in hub_client.get("/users/", headers=bearer(ADMIN)).json()}
+    assert listed["Mia"] == "#f97316"
+
+
+def test_colour_change_in_the_hub_is_seen_at_once(hub_client, family_hub):
+    # As the theme: the people kept here are younger than their refresh interval, the stored colour must not win
+    from dataclasses import replace
+
+    assert me(hub_client).json()["color"] is None
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color="#22c55e")
+    hub.client.forget()
+    assert me(hub_client).json()["color"] == "#22c55e"
+
+
+def test_a_colour_that_differs_during_an_outage_keeps_the_person_in(hub_client, family_hub, db_session):
+    assert me(hub_client).status_code == 200
+    row(db_session, ADMIN).color = "#22c55e"
+    db_session.commit()
+    family_hub.down = True
+    response = me(hub_client)
+    assert response.status_code == 200 and response.json()["color"] == "#22c55e"
+
+
+def test_a_colour_the_kept_login_lags_behind_is_refreshed_once(hub_client, family_hub, db_session, monkeypatch):
+    from dataclasses import replace
+
+    assert me(hub_client).status_code == 200
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color="#22c55e")
+    row(db_session, ADMIN).color = "#22c55e"
+    db_session.commit()
+    calls = []
+    real = hub.client.fetch_people
+    monkeypatch.setattr(hub.client, "fetch_people", lambda login_: calls.append(1) or real(login_))
+    for _ in range(3):
+        assert me(hub_client).status_code == 200
+    assert len(calls) <= 1
+
+
+def test_the_migration_leaves_the_colour_empty(tmp_path, monkeypatch):
+    # A row from before the colour: null until the first sync
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+
+    url = f"sqlite:///{tmp_path}/old.db"
+    monkeypatch.setattr("backend.database.SQLALCHEMY_DATABASE_URL", url)
+    config = Config("backend/alembic.ini")
+    config.set_main_option("script_location", "backend/migrations")
+    command.upgrade(config, "b2c3d4e5f6a7")
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        conn.execute("INSERT INTO roles (name, multiplier_value) VALUES ('Kid', 1.0)")
+        conn.execute(
+            "INSERT INTO users (nickname, role_id, current_points, lifetime_points, current_streak)"
+            " VALUES ('Old', 1, 0, 0, 0)"
+        )
+    command.upgrade(config, "head")
+    with sqlite3.connect(tmp_path / "old.db") as conn:
+        assert conn.execute("SELECT color FROM users WHERE nickname = 'Old'").fetchall() == [(None,)]

@@ -15,8 +15,8 @@ from .database import get_db
 
 logger = logging.getLogger(__name__)
 
-# The login theme a people refresh was last forced for, per hub person (see get_current_user)
-_forced_for: dict[int, str] = {}
+# The login theme and colour a people refresh was last forced for, per hub person (see get_current_user)
+_forced_for: dict[int, tuple[str, Optional[str]]] = {}
 
 COOKIE = "hub_session"
 # With the cookie, a change must carry this header: another site can make the browser send the cookie (sibling apps
@@ -93,11 +93,15 @@ def get_current_user(request: Request, response: Response, db: Session = Depends
             # The hub's role is newer than the row's (refreshed once a minute)
             hub_people.refresh(db, login, force=True)
             db.refresh(user)
-        elif user.theme != person.theme and _forced_for.get(person.id) != person.theme:
-            # The look picked in the hub a moment ago (light themes design 2026-11-29). The kept login can also be
-            # older than the people: during an outage the person kept here still answers. Once per person and login
-            # theme: when the login is the older one, another refresh can't settle it (light themes minors)
-            _forced_for[person.id] = person.theme
+        elif (user.theme, user.color) != (person.theme, person.color) and _forced_for.get(person.id) != (
+            person.theme,
+            person.color,
+        ):
+            # The look or colour picked in the hub a moment ago (light themes design 2026-11-29, person colours
+            # 2026-11-29). The kept login can also be older than the people: during an outage the person kept here
+            # still answers. Once per person and login look: when the login is the older one, another refresh can't
+            # settle it (light themes minors)
+            _forced_for[person.id] = (person.theme, person.color)
             try:
                 hub_people.refresh(db, login, force=True)
                 db.refresh(user)

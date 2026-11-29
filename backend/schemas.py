@@ -105,6 +105,8 @@ class UserPublic(UserBase):
     current_goal_reward_id: Optional[int] = None
     preferred_language: Optional[str] = None
     current_streak: int = 0
+    # The person's colour from the family hub; None: the page shows the default
+    color: Optional[str] = None
     last_task_date: Optional[date] = None
     notifications_enabled: bool = True
     role: Role
