@@ -15,6 +15,7 @@ import SplitRedeemModal from './FamilyDashboard/SplitRedeemModal';
 import TasksTab from './FamilyDashboard/TasksTab';
 import RedeemTab from './FamilyDashboard/RedeemTab';
 import HistoryTab from './FamilyDashboard/HistoryTab';
+import { BUTTON_SECONDARY, FADE_IN, SECTION, SECTIONS, TAB_ACTIVE, TAB_IDLE } from '../ui';
 
 
 export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
@@ -107,16 +108,16 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     }, [users, tasks]);
 
     if (loading) return (
-        <main className="fade-in min-h-screen p-8">
+        <main className={`${FADE_IN} min-h-screen p-8 focus:outline-none`} tabIndex={-1}>
             <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
-                    <h1 className="mb-2">🏡 {t('dashboard.familyDashboard')}</h1>
+                    <h1 className="mb-2 text-[2em] font-bold">🏡 {t('dashboard.familyDashboard')}</h1>
                     <SkeletonLoader type="text" className="w-64" />
                 </div>
                 <SkeletonLoader type="text" className="w-32" style={{ height: '38px', borderRadius: 'var(--app-radius-md)' }} />
             </div>
-            <div className="dashboard-content dashboard-sections mt-4">
-                <div className="section glass-panel">
+            <div className={`${SECTIONS} mt-4`}>
+                <div className={SECTION}>
                     <SkeletonLoader type="title" className="mb-3" />
                     <SkeletonLoader type="card" count={4} />
                 </div>
@@ -125,36 +126,36 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     );
 
     return (
-        <main className="min-h-screen p-8">
+        <main className="min-h-screen p-8 focus:outline-none" tabIndex={-1}>
             <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
-                    <h1>🏡 {t('dashboard.familyDashboard')}</h1>
-                    <small className="dashboard-live-status">
+                    <h1 className="text-[2em] font-bold">🏡 {t('dashboard.familyDashboard')}</h1>
+                    <small className="text-sm text-muted">
                         {connected ? `🟢 ${t('dashboard.liveUpdates')}` : `🔴 ${t('dashboard.reconnecting')}...`} • {t('dashboard.last')}: {lastUpdate.toLocaleTimeString()}
                     </small>
                 </div>
-                <button className="btn btn-secondary" onClick={onExit}>
+                <button className={BUTTON_SECONDARY} onClick={onExit}>
                     {t('dashboard.backToLogin')}
                 </button>
             </div>
 
             <div className="mb-8 flex gap-2">
                 <button
-                    className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
+                    className={activeTab === 'tasks' ? TAB_ACTIVE : TAB_IDLE}
                     aria-pressed={activeTab === 'tasks'}
                     onClick={() => setActiveTab('tasks')}
                 >
                     📋 {t('navigation.tasks', 'Tasks')}
                 </button>
                 <button
-                    className={`tab-btn ${activeTab === 'redeem' ? 'active' : ''}`}
+                    className={activeTab === 'redeem' ? TAB_ACTIVE : TAB_IDLE}
                     aria-pressed={activeTab === 'redeem'}
                     onClick={() => setActiveTab('redeem')}
                 >
                     🎁 {t('navigation.rewards')}
                 </button>
                 <button
-                    className={`tab-btn ${activeTab === 'history' ? 'active' : ''}`}
+                    className={activeTab === 'history' ? TAB_ACTIVE : TAB_IDLE}
                     aria-pressed={activeTab === 'history'}
                     onClick={() => setActiveTab('history')}
                 >
@@ -162,7 +163,7 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
                 </button>
             </div>
 
-            <div className="family-dashboard-content" {...swipeHandlers}>
+            <div {...swipeHandlers}>
             <h2 className="sr-only">
                 {activeTab === 'tasks' ? t('navigation.tasks', 'Tasks') : activeTab === 'redeem' ? t('navigation.rewards') : t('navigation.history', 'History')}
             </h2>

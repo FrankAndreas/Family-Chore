@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
+import { BUTTON, BUTTON_SECONDARY, FIELD, LABEL, OPTION } from '../../../ui';
 
 export interface RewardFormData {
     name: string;
@@ -19,13 +21,17 @@ interface RewardFormProps {
 
 export default function RewardForm({ formData, onChange, onSubmit, onCancel, submitting, submitButtonText }: RewardFormProps) {
     const { t } = useTranslation();
+    // Each field named by its label (two forms can be on the page: create and edit)
+    const id = useId();
 
     return (
-        <form onSubmit={onSubmit} className="create-reward-form">
-            <div className="form-grid">
-                <div className="form-group">
-                    <label>{t('rewards.create_form.name_label')}</label>
+        <form onSubmit={onSubmit} className="mt-5">
+            <div className="mb-5 grid grid-cols-1 gap-5 md:grid-cols-3">
+                <div>
+                    <label className={LABEL} htmlFor={`${id}-name`}>{t('rewards.create_form.name_label')}</label>
                     <input
+                        id={`${id}-name`}
+                        className={FIELD}
                         type="text"
                         required
                         value={formData.name}
@@ -34,9 +40,11 @@ export default function RewardForm({ formData, onChange, onSubmit, onCancel, sub
                     />
                 </div>
 
-                <div className="form-group">
-                    <label>{t('rewards.create_form.cost_label')}</label>
+                <div>
+                    <label className={LABEL} htmlFor={`${id}-cost`}>{t('rewards.create_form.cost_label')}</label>
                     <input
+                        id={`${id}-cost`}
+                        className={FIELD}
                         type="number"
                         required
                         min="1"
@@ -46,21 +54,25 @@ export default function RewardForm({ formData, onChange, onSubmit, onCancel, sub
                     />
                 </div>
 
-                <div className="form-group">
-                    <label>{t('rewards.create_form.tier_label')}</label>
+                <div>
+                    <label className={LABEL} htmlFor={`${id}-tier`}>{t('rewards.create_form.tier_label')}</label>
                     <select
+                        id={`${id}-tier`}
+                        className={FIELD}
                         value={formData.tier_level}
                         onChange={(e) => onChange({ ...formData, tier_level: parseInt(e.target.value) })}
                     >
-                        <option value={1}>{t('rewards.create_form.tiers.bronze', '🥉 Bronze (Small rewards)')}</option>
-                        <option value={2}>{t('rewards.create_form.tiers.silver', '🥈 Silver (Medium rewards)')}</option>
-                        <option value={3}>{t('rewards.create_form.tiers.gold', '🥇 Gold (Big rewards)')}</option>
+                        <option className={OPTION} value={1}>{t('rewards.create_form.tiers.bronze', '🥉 Bronze (Small rewards)')}</option>
+                        <option className={OPTION} value={2}>{t('rewards.create_form.tiers.silver', '🥈 Silver (Medium rewards)')}</option>
+                        <option className={OPTION} value={3}>{t('rewards.create_form.tiers.gold', '🥇 Gold (Big rewards)')}</option>
                     </select>
                 </div>
 
-                <div className="form-group full-width">
-                    <label>{t('rewards.create_form.description_label')}</label>
+                <div className="md:col-span-3">
+                    <label className={LABEL} htmlFor={`${id}-description`}>{t('rewards.create_form.description_label')}</label>
                     <textarea
+                        id={`${id}-description`}
+                        className={FIELD}
                         value={formData.description}
                         onChange={(e) => onChange({ ...formData, description: e.target.value })}
                         placeholder={t('rewards.create_form.description_placeholder')}
@@ -69,11 +81,11 @@ export default function RewardForm({ formData, onChange, onSubmit, onCancel, sub
                 </div>
             </div>
 
-            <div className="form-actions">
-                <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={submitting}>
+            <div className="flex justify-end gap-3">
+                <button type="button" className={BUTTON_SECONDARY} onClick={onCancel} disabled={submitting}>
                     {t('rewards.cancel_button')}
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button type="submit" className={BUTTON} disabled={submitting}>
                     {submitting
                         ? t('rewards.create_form.submitting')
                         : (submitButtonText || t('rewards.create_form.submit_button'))

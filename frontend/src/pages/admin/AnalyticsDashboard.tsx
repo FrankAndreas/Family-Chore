@@ -31,7 +31,7 @@ const CustomPieTooltip = ({ active, payload }: { active?: boolean; payload?: any
             <div className="max-w-[90vw] rounded-lg border border-line bg-surface-strong p-2.5 whitespace-normal shadow-card backdrop-blur-glass">
                 <p className="mb-1 font-semibold text-ink">{`${data.name}`}</p>
                 <p className="text-sm text-muted">{`${t('analytics.points')}: ${data.value}`}</p>
-                <p className="text-sm text-muted">{`${data.role}`}</p>
+                <p className="text-sm text-muted">{`${data.roleName}`}</p>
             </div>
         );
     }
@@ -121,6 +121,9 @@ const AnalyticsDashboard: React.FC = () => {
         );
     }
 
+    // Recharts puts each entry's fields on its slice as SVG attributes: a field named role became an invalid ARIA role
+    const pieData = distributionData.map(({ role, ...rest }) => ({ ...rest, roleName: role }));
+
     // The theme's colours for axes, grid and tooltip, read at render time (a theme change re-renders the page)
     const chart = chartTheme();
 
@@ -186,7 +189,7 @@ const AnalyticsDashboard: React.FC = () => {
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
-                                    data={distributionData}
+                                    data={pieData}
                                     cx="50%"
                                     cy="50%"
                                     labelLine={false}
@@ -200,7 +203,7 @@ const AnalyticsDashboard: React.FC = () => {
                                     dataKey="value"
                                     animationDuration={1500}
                                 >
-                                    {distributionData.map((_entry, index) => (
+                                    {pieData.map((_entry, index) => (
                                         <Cell key={`cell-${index}`} fill={SERIES[index % SERIES.length]} />
                                     ))}
                                 </Pie>

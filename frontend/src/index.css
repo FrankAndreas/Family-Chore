@@ -1,215 +1,34 @@
-/* Tailwind v4 without its base styles (preflight) for now: the app's own CSS keeps its look while it moves to Tailwind
-   in parts (themes 2026-11-28, family-chore parts 2-5; part 5 adds preflight). Then the family look by role */
-@layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+/* Tailwind with its base styles (preflight), then the family look by role (family-hub-theme, themes 2026-11-28). The
+   app's own look is Tailwind classes in the components and the constants in ui.ts; nothing else is defined here */
+@import "tailwindcss";
 @import "family-hub-theme/theme.css";
 /* The palette-colour checker's examples aren't classes of this app */
 @source not "../scripts";
 
 :root {
-  /* The app's colours follow the family look (family-hub-theme, themes 2026-11-28): the old names stay for the rules
-     not yet moved to Tailwind, their values are the theme's roles */
-  --primary-color: var(--fh-accent-3);
-  --primary-strong: var(--fh-button-from);
+  /* Gradients from the theme's roles: the button gradient, and a lighter one for text (titles: 6:1 and more on the
+     page, the button gradient gave <3:1) */
   --primary-gradient: linear-gradient(135deg, var(--fh-button-from) 0%, var(--fh-button-to) 100%);
-  /* Text in a gradient (titles): the lighter accents, 6:1 and more on the page (the button gradient gave <3:1) */
   --title-gradient: linear-gradient(135deg, var(--fh-accent-3) 0%, var(--fh-accent-2) 100%);
-  --secondary-gradient: linear-gradient(135deg, var(--fh-accent-2) 0%, var(--fh-danger) 100%);
-  --success-gradient: linear-gradient(135deg, var(--fh-accent) 0%, var(--fh-success) 100%);
-  --warning-gradient: linear-gradient(135deg, var(--fh-accent-2) 0%, var(--fh-warning) 100%);
-
-  --bg-dark: var(--fh-page);
-  --bg-card: var(--fh-surface);
-  --bg-card-hover: var(--fh-hover);
-
-  --text-primary: var(--fh-ink);
-  --text-secondary: var(--fh-muted);
-  --text-muted: var(--fh-muted);
-
-  --border-color: var(--fh-line);
-  /* Form fields: the outline reaches 3:1 on the page and cards (WCAG for controls) */
-  --field-border: var(--fh-line-strong);
-  --app-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.1);
-  --app-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.2);
-  --app-shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
-
-  /* Spacing */
-  --spacing-xs: 0.5rem;
-  --spacing-sm: 1rem;
-  --spacing-md: 1.5rem;
-  --spacing-lg: 2rem;
-  --spacing-xl: 3rem;
-
-  /* Border Radius */
+  /* Radii a few components still name (the sidebar, skeletons) */
   --app-radius-sm: 8px;
   --app-radius-md: 12px;
-  --app-radius-lg: 16px;
-  --app-radius-xl: 24px;
-
-  /* Typography */
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
-  --font-size-base: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.25rem;
-  --font-size-2xl: 1.5rem;
-  --font-size-3xl: 2rem;
-
-  /* Transitions */
-  --transition-fast: 150ms ease-in-out;
-  --transition-base: 250ms ease-in-out;
-  --transition-slow: 350ms ease-in-out;
 }
 
-/* In the base layer, so Tailwind's utilities (m-*, p-*) win over this reset (an unlayered rule beats every layer) */
 @layer base {
-  * {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
-
-  /* Background, colour and font come from the theme (family-hub-theme's base layer) */
   body {
     line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-}
 
-
-
-/* Glassmorphism Card */
-/* In the components layer (as the theme's own .glass-card), so Tailwind utilities on a card (border-l-4, p-12, ...)
-   win over it; the pages' unlayered rules still do too */
-@layer components {
-  .glass-card {
-    background: var(--bg-card);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--border-color);
-    border-radius: var(--app-radius-lg);
-    padding: var(--spacing-md);
-    transition: all var(--transition-base);
+  /* Preflight gives buttons the default cursor: a button looks clickable */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
   }
 }
 
-/* Button Styles */
-.btn {
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: none;
-  border-radius: var(--app-radius-md);
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-}
-
-.btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.6), 0 0 0 4px rgba(102, 126, 234, 0.2);
-}
-
-.btn-primary {
-  background: var(--primary-gradient);
-  color: white;
-  box-shadow: var(--app-shadow-sm);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--app-shadow-md);
-}
-
-/* Buttons: darker than the decorative gradients, white text 4.7:1 or more (those gave 2.0–3.3:1) */
-.btn-secondary {
-  background: linear-gradient(135deg, #c026d3 0%, #e11d48 100%);
-  color: white;
-}
-
-.btn-success {
-  background: linear-gradient(135deg, #0369a1 0%, #0e7490 100%);
-  color: white;
-}
-
-/* Input Styles */
-.input {
-  width: 100%;
-  padding: var(--spacing-sm);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--field-border);
-  border-radius: var(--app-radius-md);
-  color: var(--text-primary);
-  font-size: var(--font-size-base);
-  transition: all var(--transition-fast);
-}
-
-.input:focus {
-  outline: none;
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.4);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* Progress Bar */
-.progress-bar {
-  width: 100%;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
-  overflow: hidden;
-  position: relative;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--success-gradient);
-  border-radius: 999px;
-  transition: width var(--transition-slow);
-  position: relative;
-  overflow: hidden;
-}
-
-.progress-fill::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.3),
-      transparent);
-  animation: shimmer 2s infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-/* Container */
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--spacing-lg);
-}
-
-/* Grid */
-/* Animations */
+/* Animations used by Tailwind classes (animate-[name_...]) */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -222,186 +41,6 @@
   }
 }
 
-.fade-in {
-  animation: fadeIn var(--transition-base) ease-out;
-}
-
-/* Data Tables */
-.table-container {
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: var(--app-radius-md);
-  box-shadow: inset 0 0 0 1px var(--border-color);
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.data-table th,
-.data-table td {
-  padding: var(--spacing-sm);
-  text-align: left;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.data-table th {
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.05em;
-  background: rgba(0, 0, 0, 0.2);
-  white-space: nowrap;
-}
-
-.data-table tr:last-child td {
-  border-bottom: none;
-}
-
-.data-table tr:hover td {
-  background: var(--bg-card-hover);
-}
-
-/* Utility Classes */
-.text-center {
-  text-align: center;
-}
-
-.text-muted {
-  color: var(--text-muted);
-}
-
-.mt-sm {
-  margin-top: var(--spacing-sm);
-}
-
-.mt-md {
-  margin-top: var(--spacing-md);
-}
-
-.mt-lg {
-  margin-top: var(--spacing-lg);
-}
-
-.mb-sm {
-  margin-bottom: var(--spacing-sm);
-}
-
-.mb-md {
-  margin-bottom: var(--spacing-md);
-}
-
-.mb-lg {
-  margin-bottom: var(--spacing-lg);
-}
-
-/* Premium Empty State */
-.empty-state {
-  text-align: center;
-  padding: var(--spacing-xl);
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-sm);
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px dashed rgba(255, 255, 255, 0.1);
-  border-radius: var(--app-radius-lg);
-  margin: var(--spacing-md) 0;
-}
-
-.empty-state-icon {
-  font-size: 3rem;
-  opacity: 0.8;
-  margin-bottom: var(--spacing-xs);
-}
-
-.empty-state h2,
-.empty-state h3 {
-  font-size: var(--font-size-xl);
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.empty-state p {
-  font-size: var(--font-size-md);
-  margin: 0;
-  max-width: 400px;
-  line-height: 1.5;
-}
-
-/* Screen-reader only text utility */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
-/* A heading one level up from what it looked like (the page's outline needs h2 under the h1), at an h3's size
-   (accessibility review 2026-11-08) */
-.heading-h3 {
-  font-size: 1.17em;
-}
-
-/* The same for an h3 that looked like an h4 */
-.heading-h4 {
-  font-size: 1em;
-}
-
-
-/* From App.css (themes 2026-11-28, family-chore part 2): still used by pages until they move to Tailwind (parts 3-5) */
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
-.user-name {
-  font-weight: 600;
-  font-size: var(--font-size-base);
-}
-
-.user-points {
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  background: var(--success-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  font-weight: 700;
-}
-
-@media (max-width: 768px) {
-  .header-content {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .header-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
-
-/* Animations used by Tailwind classes (animate-[name_...]) */
 @keyframes skeleton-shimmer {
   0% {
     background-position: -200% 0;
@@ -452,7 +91,6 @@
   }
 }
 
-/* The offline dot in the sidebar: it pulses (online stays steady) */
 @keyframes pulse-dot {
   0%,
   100% {
@@ -463,206 +101,23 @@
   }
 }
 
-/* From FamilyDashboard.css (themes 2026-11-28, family-chore part 3): rules the admin and child pages still use, with
-   the theme's roles instead of fixed colours, until those pages move (parts 4-5) */
-.tasks-grid,
-.rewards-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1.5rem;
-}
-
-@media (min-width: 768px) {
-  .tasks-grid,
-  .rewards-grid {
-    grid-template-columns: repeat(2, 1fr);
+@keyframes affordable-glow {
+  0%,
+  100% {
+    box-shadow: 0 4px 12px color-mix(in oklab, var(--fh-success) 15%, transparent);
+  }
+  50% {
+    box-shadow: 0 4px 20px color-mix(in oklab, var(--fh-success) 40%, transparent);
+    transform: scale(1.02);
   }
 }
 
-@media (min-width: 1024px) {
-  .tasks-grid,
-  .rewards-grid {
-    grid-template-columns: repeat(3, 1fr);
+@keyframes ready-pulse {
+  0%,
+  100% {
+    transform: scale(1);
   }
-}
-
-@media (min-width: 1440px) {
-  .tasks-grid,
-  .rewards-grid {
-    grid-template-columns: repeat(4, 1fr);
+  50% {
+    transform: scale(1.05);
   }
-}
-
-.task-card {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 140px;
-}
-
-.task-card h4 {
-  font-size: 1.25rem;
-  margin: 0 0 0.5rem 0;
-}
-
-.task-info {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.9rem;
-  opacity: 0.8;
-  margin-bottom: 1rem;
-}
-
-.task-points,
-.reward-cost {
-  font-weight: bold;
-  color: var(--fh-warning);
-}
-
-.reward-cost {
-  font-size: 1.1rem;
-}
-
-.reward-card {
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 120px;
-}
-
-.reward-card h4 {
-  font-size: 1.2rem;
-  margin: 0 0 0.5rem 0;
-}
-
-.tab-btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 12px;
-  background: var(--fh-hover);
-  color: var(--fh-ink);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.tab-btn:hover {
-  background: var(--fh-pressed);
-}
-
-.tab-btn.active {
-  background: var(--primary-gradient);
-  color: var(--fh-on-accent);
-  box-shadow: var(--fh-shadow-card);
-}
-
-/* The success colour of the theme is light: text on it in the page colour (white gave ~1.6:1) */
-.btn-success {
-  background: var(--fh-success);
-  color: var(--fh-page);
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s;
-}
-
-.btn-success:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--fh-shadow-card);
-}
-
-.btn-success:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btn-small {
-  padding: 0.5rem 1rem;
-  font-size: 0.85rem;
-}
-
-/* The action row of the reward page's and the split dialog's buttons */
-.modal-actions {
-  display: flex;
-  gap: 1rem;
-}
-
-.modal-actions .btn {
-  flex: 1;
-}
-
-/* From Dashboard.css (themes 2026-11-28, family-chore part 4): the history filters and badges of the child and family
-   dashboards. They lived in the admin pages' CSS, which only loads once an admin page was opened (lazy chunks), so
-   those pages had them unstyled. With the theme's roles, until part 5 */
-.filters-bar {
-  display: flex;
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-lg);
-  background: var(--fh-surface);
-  padding: var(--spacing-md);
-  border-radius: var(--app-radius-md);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.filter-select,
-.filter-input {
-  background: var(--fh-field);
-  border: 1px solid var(--fh-line-strong);
-  border-radius: var(--fh-radius-control);
-  padding: 0.6rem 1rem;
-  color: var(--fh-ink);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  transition: all var(--transition-fast);
-}
-
-.filter-select:focus,
-.filter-input:focus {
-  outline: none;
-  border-color: var(--fh-accent);
-}
-
-.filter-input {
-  flex: 1;
-  min-width: 200px;
-}
-
-.filter-input::placeholder {
-  color: var(--fh-muted);
-}
-
-.filter-select option {
-  background-color: var(--fh-page);
-  color: var(--fh-ink);
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25em 0.75em;
-  border-radius: 9999px;
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.badge-success {
-  background: color-mix(in oklab, var(--fh-success) 15%, transparent);
-  color: var(--fh-success);
-  border: 1px solid color-mix(in oklab, var(--fh-success) 30%, transparent);
-}
-
-.badge-warning {
-  background: color-mix(in oklab, var(--fh-warning) 15%, transparent);
-  color: var(--fh-warning);
-  border: 1px solid color-mix(in oklab, var(--fh-warning) 30%, transparent);
 }

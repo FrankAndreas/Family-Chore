@@ -7,7 +7,7 @@ import { updateUser } from '../api';
 import { useToast } from '../context/ToastContext';
 import { ADMIN_ROLE_NAME } from '../constants';
 
-import '../styles/SharedDashboard.css';
+import { BUTTON, BUTTON_SECONDARY, FIELD_BASE, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTIONS } from '../ui';
 
 const SettingsPage: React.FC = () => {
     const { t } = useTranslation();
@@ -47,41 +47,38 @@ const SettingsPage: React.FC = () => {
     };
 
     return (
-        <div className="page-container fade-in">
-            <header className="page-header">
-                <div className="header-content">
-                    <div>
-                        <h1 className="page-title">{t('settings.title')}</h1>
-                        <p className="page-subtitle">{t('settings.subtitle')}</p>
-                    </div>
-                </div>
+        <div className={PAGE}>
+            <header className={PAGE_HEADER}>
+                <h1 className={PAGE_TITLE}>{t('settings.title')}</h1>
+                <p className={PAGE_SUBTITLE}>{t('settings.subtitle')}</p>
             </header>
 
-            <div className="dashboard-sections">
-                <div className="section">
+            <div className={SECTIONS}>
+                <div>
                     <LanguageSwitcher
                         userId={currentUser?.id}
                         isAdmin={currentUser?.role.name === ADMIN_ROLE_NAME}
                     />
                 </div>
 
-                <div className="section glass-panel">
-                    <h3>🔔 {t('settings.notifications', 'Notifications')}</h3>
-                    <p className="text-secondary mb-3">{t('settings.notificationsDesc', 'Configure how you receive updates and reminders.')}</p>
+                <div className={SECTION}>
+                    <h3 className="mb-2 text-[1.17em] font-bold">🔔 {t('settings.notifications', 'Notifications')}</h3>
+                    <p className="mb-3 text-muted">{t('settings.notificationsDesc', 'Configure how you receive updates and reminders.')}</p>
 
-                    <div className="form-group mt-3">
-                        <label>{t('settings.emailAddress', 'Email Address')}</label>
+                    <div className="mt-3 flex flex-col gap-1">
+                        <label className="text-sm font-semibold" htmlFor="settingsEmail">{t('settings.emailAddress', 'Email Address')}</label>
                         <input
+                            id="settingsEmail"
                             type="email"
-                            className="filter-input w-full max-w-sm block mt-1"
+                            className={`${FIELD_BASE} block w-full max-w-sm px-4 py-2.5 font-[inherit] text-sm`}
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder={t('settings.enterEmail', 'Enter your email')}
                         />
                     </div>
 
-                    <div className="form-group mt-3">
-                        <label className="flex-center gap-1 cursor-pointer">
+                    <div className="mt-3 flex flex-col gap-1">
+                        <label className="flex cursor-pointer items-center gap-2">
                             <input
                                 type="checkbox"
                                 checked={notificationsEnabled}
@@ -89,34 +86,34 @@ const SettingsPage: React.FC = () => {
                             />
                             {t('settings.enableEmailNotifications', 'Enable Email Notifications')}
                         </label>
-                        <small className="block mt-1 text-secondary">{t('settings.emailNotificationsDesc', 'Receive daily reminders and approval requests.')}</small>
+                        <small className="block text-muted">{t('settings.emailNotificationsDesc', 'Receive daily reminders and approval requests.')}</small>
                     </div>
 
                     {isPushSupported ? (
-                        <div className="mt-4 pt-4 border-t flex-between">
+                        <div className="mt-4 flex items-center justify-between gap-4 border-t border-line pt-4">
                             <div>
-                                <h4>{t('settings.pushNotifications', 'Push Notifications')}</h4>
-                                <p className="text-secondary text-sm">
+                                <h4 className="font-bold">{t('settings.pushNotifications', 'Push Notifications')}</h4>
+                                <p className="text-sm text-muted">
                                     {pushSubscribed
                                         ? t('settings.pushNotificationsEnabled', "Notifications are enabled for this device.")
                                         : t('settings.pushNotificationsDisabled', "Enable notifications to stay updated on chores and rewards.")}
                                 </p>
                             </div>
                             <button
-                                className={`btn ${pushSubscribed ? 'btn-secondary' : 'btn-primary'}`}
+                                className={pushSubscribed ? BUTTON_SECONDARY : BUTTON}
                                 onClick={() => pushSubscribed ? unsubscribeFromPush() : subscribeToPush()}
                             >
                                 {pushSubscribed ? t('common.disable', 'Disable') : t('common.enable', 'Enable')}
                             </button>
                         </div>
                     ) : (
-                        <p className="text-secondary mt-2">
+                        <p className="mt-2 text-muted">
                             {t('settings.pushNotSupported', 'Push notifications are not supported by this browser.')}
                         </p>
                     )}
 
                     <button
-                        className="btn btn-primary mt-4"
+                        className={`${BUTTON} mt-4`}
                         onClick={handleSaveSettings}
                         disabled={isSavingSettings}
                     >

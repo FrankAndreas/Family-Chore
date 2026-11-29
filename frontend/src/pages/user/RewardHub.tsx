@@ -8,8 +8,10 @@ import { triggerConfetti } from '../../utils/confetti';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import Modal from '../../components/Modal';
 import { useToast } from '../../context/ToastContext';
-import '../../styles/SharedDashboard.css';
-import './RewardHub.css';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SUCCESS, CARD, EMPTY, EMPTY_ICON, FADE_IN, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE_FRAME, TITLE_TEXT } from '../../ui';
+import { TIER_COLORS, TIER_INK } from './RewardHub/tiers';
+
+const REWARD_GRID = 'mt-6 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-6 max-md:grid-cols-1';
 
 // Extracted sub-components (C2 decomposition)
 import TierProgressBar from './RewardHub/TierProgressBar';
@@ -43,7 +45,7 @@ const RewardHub: React.FC = () => {
 
     const fetchRewards = async () => {
         try {
-            const response = await getRewards();
+            const response = await getRewards(true);
             setRewards(response.data);
         } catch (err) {
             showToast(t('rewards.toasts.load_error'), 'error');
@@ -126,6 +128,8 @@ const RewardHub: React.FC = () => {
     const handleSetGoal = async (rewardId: number) => {
         try {
             await setUserGoal(currentUser.id, rewardId);
+            // The goal panel shows the person's goal: load it now, not on the next page load
+            await refreshUser();
             showToast(t('rewards.toasts.goal_success'), 'success');
         } catch (err) {
             showToast(t('rewards.toasts.goal_error'), 'error');
@@ -166,13 +170,13 @@ const RewardHub: React.FC = () => {
 
     const getTierBadge = (tier: number) => {
         const badges = {
-            1: { label: t('rewards.tier_names.1'), color: '#cd7f32', emoji: '🥉' },
-            2: { label: t('rewards.tier_names.2'), color: '#c0c0c0', emoji: '🥈' },
-            3: { label: t('rewards.tier_names.3'), color: '#ffd700', emoji: '🥇' },
+            1: { label: t('rewards.tier_names.1'), color: TIER_COLORS[1], emoji: '🥉' },
+            2: { label: t('rewards.tier_names.2'), color: TIER_COLORS[2], emoji: '🥈' },
+            3: { label: t('rewards.tier_names.3'), color: TIER_COLORS[3], emoji: '🥇' },
         };
         const badge = badges[tier as keyof typeof badges] || badges[1];
         return (
-            <span className="tier-badge" style={{ backgroundColor: badge.color }}>
+            <span className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold shadow-card" style={{ backgroundColor: badge.color, color: TIER_INK }}>
                 {badge.emoji} {badge.label}
             </span>
         );
@@ -227,18 +231,14 @@ const RewardHub: React.FC = () => {
 
     if (loading) {
         return (
-            <div className="page-container reward-hub fade-in">
-                <header className="hub-header">
+            <div className={`${PAGE} pb-10`}>
+                <header>
                     <SkeletonLoader type="title" className="mb-2" />
                     <SkeletonLoader type="text" className="w-48 mb-4" />
                 </header>
-                <div className="hub-content">
-                    <div className="main-section">
-                        <section className="rewards-grid">
-                            <SkeletonLoader type="card" count={4} />
-                        </section>
-                    </div>
-                </div>
+                <section className={REWARD_GRID}>
+                    <SkeletonLoader type="card" count={4} />
+                </section>
             </div>
         );
     }
@@ -256,7 +256,7 @@ const RewardHub: React.FC = () => {
         : null;
 
     return (
-        <div className="page-container reward-hub fade-in">
+        <div className={`${PAGE} pb-10`}>
             {/* Delete Confirmation Modal */}
             <Modal
                 isOpen={!!rewardToDelete}
@@ -267,12 +267,12 @@ const RewardHub: React.FC = () => {
                     <p className="text-ink">
                         {t('rewards.confirm_delete', `Are you sure you want to delete ${rewardToDelete?.name}? This will remove it as a goal for anyone tracking it.`)}
                     </p>
-                    <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem', justifyContent: 'flex-end' }}>
-                        <button className="btn btn-secondary" onClick={() => setRewardToDelete(null)}>
+                    <div className="mt-6 flex justify-end gap-4">
+                        <button className={BUTTON_SECONDARY} onClick={() => setRewardToDelete(null)}>
                             {t('common.cancel', 'Cancel')}
                         </button>
                         <button
-                            className="btn bg-danger text-page"
+                            className={BUTTON_DANGER}
                             onClick={async () => {
                                 if (!rewardToDelete) return;
                                 try {
@@ -318,37 +318,37 @@ const RewardHub: React.FC = () => {
             >
                 {redeemConfirm && (
                     <div>
-                        <p>{t('rewards.confirm_redeem_message', {
+                        <p className="mb-6 leading-relaxed text-muted">{t('rewards.confirm_redeem_message', {
                             name: redeemConfirm.reward.name,
                             points: redeemConfirm.reward.cost_points
                         })}</p>
 
-                        <div className="redemption-math mb-lg glass-panel-inner">
-                            <div className="math-row">
+                        <div className="mb-8 rounded-xl bg-surface p-4">
+                            <div className="mb-2 flex justify-between text-base text-ink">
                                 <span>{t('rewards.modal.current_balance', 'Current Balance')}:</span>
                                 <span>{currentUser.current_points} pts</span>
                             </div>
-                            <div className="math-row">
+                            <div className="mb-2 flex justify-between text-base text-ink">
                                 <span>{t('rewards.modal.reward_cost', 'Reward Cost')}:</span>
-                                <span className="negative">- {redeemConfirm.reward.cost_points} pts</span>
+                                <span className="font-semibold text-danger">- {redeemConfirm.reward.cost_points} pts</span>
                             </div>
-                            <hr className="math-divider" />
-                            <div className="math-row total">
+                            <hr className="my-3 border-0 border-t border-dashed border-line" />
+                            <div className="flex justify-between text-lg font-bold text-ink">
                                 <span>{t('rewards.modal.remaining_balance', 'Remaining Balance')}:</span>
                                 <span>{currentUser.current_points - redeemConfirm.reward.cost_points} pts</span>
                             </div>
                         </div>
 
-                        <div className="modal-actions">
+                        <div className="flex justify-end gap-3">
                             <button
-                                className="btn btn-secondary"
+                                className={BUTTON_SECONDARY}
                                 onClick={() => setRedeemConfirm(null)}
                                 disabled={redeeming}
                             >
                                 {t('common.cancel')}
                             </button>
                             <button
-                                className="btn btn-success"
+                                className={BUTTON_SUCCESS}
                                 onClick={handleRedeemConfirm}
                                 disabled={redeeming}
                             >
@@ -359,16 +359,16 @@ const RewardHub: React.FC = () => {
                 )}
             </Modal>
 
-            <header className="page-header">
+            <header className={`${PAGE_HEADER} flex items-center justify-between gap-6 max-md:flex-col max-md:items-start`}>
                 <div>
-                    <h1 className="page-title">🎁 {t('rewards.title')}</h1>
-                    <p className="page-subtitle">
+                    <h1 className={PAGE_TITLE_FRAME}><span aria-hidden="true">🎁</span> <span className={TITLE_TEXT}>{t('rewards.title')}</span></h1>
+                    <p className={PAGE_SUBTITLE}>
                         <Trans i18nKey="rewards.subtitle" values={{ points: currentUser.current_points }} components={{ 1: <strong /> }} />
                     </p>
                 </div>
                 {currentUser.role.name === ADMIN_ROLE_NAME && (
                     <button
-                        className="btn btn-primary"
+                        className={BUTTON}
                         onClick={() => setShowCreateForm(!showCreateForm)}
                     >
                         {showCreateForm ? t('rewards.cancel_button') : '+ ' + t('rewards.add_button')}
@@ -393,8 +393,8 @@ const RewardHub: React.FC = () => {
 
             {/* Create Reward Form */}
             {showCreateForm && (
-                <div className="glass-panel mb-lg">
-                    <h2>{t('rewards.create_form.title')}</h2>
+                <div className={`${CARD} mb-8 p-6`}>
+                    <h2 className="text-xl font-bold">{t('rewards.create_form.title')}</h2>
                     <RewardForm
                         formData={formData}
                         onChange={setFormData}
@@ -407,8 +407,8 @@ const RewardHub: React.FC = () => {
 
             {/* Tiered Rewards */}
             {sortedRewards.length === 0 && (
-                <div className="empty-state">
-                    <div className="empty-state-icon">🎁</div>
+                <div className={EMPTY}>
+                    <div className={EMPTY_ICON}>🎁</div>
                     <h3>No Rewards Available</h3>
                     <p>{t('rewards.empty_state.message')} {currentUser.role.name === ADMIN_ROLE_NAME && t('rewards.empty_state.admin_hint')}</p>
                 </div>
@@ -430,12 +430,12 @@ const RewardHub: React.FC = () => {
                 }
 
                 return (
-                    <div key={tier} className="tier-section fade-in">
-                        <div className="tier-section-header">
-                            <h2>{emoji} {tierTitle}</h2>
-                            <span className="tier-section-subtitle">{tierSubtitle}</span>
+                    <div key={tier} className={`mb-10 ${FADE_IN}`}>
+                        <div className="mb-5 flex items-baseline gap-3 border-b-2 border-line pb-2">
+                            <h2 className="m-0 text-2xl font-bold text-ink">{emoji} {tierTitle}</h2>
+                            <span className="text-sm font-medium text-muted">{tierSubtitle}</span>
                         </div>
-                        <div className="rewards-grid">
+                        <div className={REWARD_GRID}>
                             {tierRewards.map(reward => {
                                 const progress = getProgressPercentage(reward.cost_points);
                                 const affordable = canAfford(reward.cost_points);

@@ -202,7 +202,9 @@ export const importTasks = (data: { tasks: TaskImportItem[], skip_duplicates?: b
 
 
 // Reward APIs
-export const getRewards = () => api.get('/rewards/');
+// The list is cached for 60 s (the server's Cache-Control); after a change of one's own, ask for it fresh: deleting or
+// editing /rewards/{id} doesn't clear the browser's copy of /rewards/
+export const getRewards = (fresh = false) => api.get('/rewards/', fresh ? { headers: { 'Cache-Control': 'no-cache' } } : undefined);
 
 export const createReward = (rewardData: {
     name: string;

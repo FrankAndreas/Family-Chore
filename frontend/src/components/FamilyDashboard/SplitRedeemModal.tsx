@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import type { User, Reward } from '../../types';
+import { BUTTON_SECONDARY, BUTTON_SMALL, BUTTON_SUCCESS, DIALOG_ACTIONS } from '../../ui';
 
 export interface SplitRedeemModalProps {
     reward: Reward;
@@ -78,10 +79,10 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
             <p className="mb-4 text-[1.1rem]"><strong>{reward.name}</strong> — {reward.cost_points} {t('common.pts')}</p>
 
             <div className="mb-6 flex gap-2">
-                <button className="btn btn-secondary btn-small" onClick={handleSplitEvenly}>
+                <button className={BUTTON_SMALL} onClick={handleSplitEvenly}>
                     {t('dashboard.splitEvenly')}
                 </button>
-                <button className="btn btn-secondary btn-small" onClick={handleMaxFromEach}>
+                <button className={BUTTON_SMALL} onClick={handleMaxFromEach}>
                     {t('dashboard.maxFromEach')}
                 </button>
             </div>
@@ -122,12 +123,12 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                 {isExact ? ' ✅' : remaining > 0 ? ` (${t('dashboard.needMore', { count: remaining, defaultValue: `need ${remaining} more` })})` : ` (${t('dashboard.over', { count: -remaining, defaultValue: `${-remaining} over!` })})`}
             </div>
 
-            <div className="modal-actions">
-                <button className="btn btn-secondary" onClick={onClose} disabled={redeeming}>
+            <div className={DIALOG_ACTIONS}>
+                <button className={BUTTON_SECONDARY} onClick={onClose} disabled={redeeming}>
                     {t('dashboard.cancel', 'Cancel')}
                 </button>
                 <button
-                    className="btn btn-success"
+                    className={BUTTON_SUCCESS}
                     onClick={handleConfirm}
                     disabled={!isExact || redeeming}
                 >

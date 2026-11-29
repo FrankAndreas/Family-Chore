@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs';
 // Read from disk: Vitest hands CSS imported with ?raw over empty
 const read = (file: string) => fs.readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
 const indexCss = read('index.css');
-const sharedCss = read('styles/SharedDashboard.css');
+const uiSource = read('ui.ts');
 const layoutSource = read('layouts/DashboardLayout.tsx');
 const toastSource = read('components/ui/Toast.tsx');
 const toastContainerSource = read('components/ui/ToastContainer.tsx');
@@ -33,11 +33,8 @@ describe('the old CSS next to Tailwind and the theme', () => {
     });
 
     it('draws the titles with a text gradient readable on the page (the button gradient is too dark: <3:1)', () => {
-        for (const css of [sharedCss]) {
-            for (const rule of css.match(/\.(page|app)-title\s*\{[^}]*\}/g) ?? []) {
-                expect(rule).not.toContain('var(--primary-gradient)');
-            }
-        }
+        // The page titles (ui.ts since part 5)
+        expect(uiSource).toMatch(/TITLE_TEXT = '[^']*bg-\[image:var\(--title-gradient\)\]/);
         // The sidebar's title (Tailwind since part 2) uses it too
         expect(layoutSource).toContain('bg-[image:var(--title-gradient)]');
         expect(indexCss).toMatch(/--title-gradient:\s*linear-gradient\([^;]*var\(--fh-accent-3\)[^;]*var\(--fh-accent-2\)/);
@@ -95,5 +92,17 @@ describe('the admin pages\' CSS is gone (part 4)', () => {
 
     it('index.css has no rules for the pages\' old dialogs (they use the shared Modal)', () => {
         expect(indexCss).not.toMatch(/\.modal-(overlay|content)\s*\{/);
+    });
+});
+
+describe('index.css after the move (part 5)', () => {
+    it('imports all of Tailwind, base styles (preflight) included', () => {
+        expect(indexCss).toMatch(/@import\s+["']tailwindcss["'];/);
+        expect(indexCss).not.toMatch(/tailwindcss\/(theme|utilities)\.css/);
+    });
+
+    it('defines no classes of its own: the look is the theme and ui.ts', () => {
+        const withoutKeyframes = indexCss.replace(/@import[^;]*;/g, '').replace(/@keyframes[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(withoutKeyframes.match(/\.[a-zA-Z][\w-]*/g) ?? []).toEqual([]);
     });
 });

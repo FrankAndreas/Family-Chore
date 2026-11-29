@@ -33,9 +33,11 @@ test('the family dashboard shows the default theme', async ({ page }) => {
 // Tailwind's spacing utilities work next to the old CSS (its reset is in the base layer, not above every layer)
 test('Tailwind spacing utilities take effect', async ({ page, request }) => {
     await login(page, await newPerson(request, 'PARENT'), '/settings');
-    const spaced = page.locator('.mt-4.pt-4').first();
-    await expect(spaced).toBeVisible();
-    await expect.poll(() => spaced.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
+    const save = page.getByRole('button', { name: 'Save Settings' });
+    await expect(save).toBeVisible();
+    await expect.poll(() => save.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
+    // The email field is named by its label
+    await expect(page.getByLabel('Email Address')).toBeVisible();
 });
 
 // The history filters and badges are shared by the child dashboard and the family dashboard; their rules lived in the
@@ -57,4 +59,63 @@ test('a child page opened directly styles its badges and filters', async ({ page
         return value;
     });
     await expect.poll(() => search.evaluate(e => getComputedStyle(e).borderTopColor)).toBe(strong);
+});
+
+// A child's day: the bonus pill at its large size (an always-loaded .badge rule shrank it), a task marked complete
+test('a child marks a task complete', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const auth = { Authorization: `Bearer ${parent.token}` };
+    // Its own name: the tests share one database
+    const name = `Zimmer lüften ${Date.now().toString(36)}`;
+    const created = await request.post('http://localhost:8160/tasks/', {
+        headers: auth,
+        data: { name, description: 'Fenster auf', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const child = await newPerson(request, 'CHILD');
+    await login(page, child, '/dashboard');
+    await page.waitForResponse(r => r.url().includes('/users/me') || r.url().includes('/tasks/daily'), { timeout: 5000 }).catch(() => {});
+    await request.post('http://localhost:8160/daily-reset/', { headers: auth });
+    await page.reload();
+    const bonus = page.getByText(/Daily Bonus Available/);
+    await expect(bonus).toBeVisible();
+    expect(await bonus.evaluate(e => getComputedStyle(e).fontSize)).toBe('18px');
+    const card = page.getByRole('heading', { name });
+    await expect(card).toBeVisible();
+    await page.locator('div').filter({ has: card }).getByRole('button', { name: 'Mark Complete' }).last().click();
+    await expect(card).toBeHidden();
+    await expect(page.getByText(/You have [1-9]\d* points/)).toBeVisible();
+});
+
+// The reward hub: a parent adds a reward with the form (its fields named by their labels), a child picks it as goal
+test('a parent adds a reward, a child makes it the goal', async ({ page, request, browser }, info) => {
+    const reward = `Glace ${Date.now().toString(36)}`;
+    await login(page, await newPerson(request, 'PARENT'), '/rewards');
+    await page.getByRole('button', { name: /Add New Reward/ }).click();
+    await page.getByLabel('Reward Name').fill(reward);
+    await page.getByLabel('Cost (Points)').fill('30');
+    await page.getByRole('button', { name: 'Create Reward' }).click();
+    await expect(page.getByRole('heading', { name: reward })).toBeVisible();
+
+    const context = await browser.newContext({ ...info.project.use });
+    const child = await context.newPage();
+    await login(child, await newPerson(request, 'CHILD'), '/rewards');
+    const card = child.getByRole('heading', { name: reward, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await card.getByRole('button', { name: 'Set as Goal' }).click();
+    await expect(child.getByRole('heading', { name: '🎯 Current Goal' })).toBeVisible();
+    await context.close();
+});
+
+// A reward of a higher tier is locked for a new child, and says which tier opens it
+test('a locked reward names its tier', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const name = `Ausflug ${Date.now().toString(36)}`;
+    const created = await request.post('http://localhost:8160/rewards/', {
+        headers: { Authorization: `Bearer ${parent.token}` },
+        data: { name, cost_points: 400, description: 'Weit weg', tier_level: 3 },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await login(page, await newPerson(request, 'CHILD'), '/rewards');
+    const card = page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await expect(card.getByText(/Locked/)).toHaveText(/Locked \(Reach Gold tier\)/);
 });

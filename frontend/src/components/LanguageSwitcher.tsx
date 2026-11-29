@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api';
+import { BUTTON_SMALL, BUTTON_SMALL_PRIMARY, CARD } from '../ui';
 
 interface LanguageSwitcherProps {
     userId?: number | null;
@@ -53,24 +54,26 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ userId, isAdmin = f
     };
 
     return (
-        <div className="language-switcher glass-panel" style={{ padding: '1.5rem' }}>
-            <h2 className="heading-h3">{t('settings.language.title')}</h2>
+        <div className={`${CARD} p-6`}>
+            <h2 className="mb-2 text-[1.17em] font-bold">{t('settings.language.title')}</h2>
 
             <p>{t('settings.language.inHub')}</p>
 
             {isAdmin && (
-                <div style={{ marginTop: '2rem', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '1rem' }}>
-                    <h3 className="heading-h4">👮 {t('settings.language.familyDefault')}</h3>
-                    <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem' }}>
+                <div className="mt-8 border-t border-line pt-4">
+                    <h3 className="text-base font-bold">👮 {t('settings.language.familyDefault')}</h3>
+                    <div className="mt-2 flex gap-4">
                         <button
-                            className={`btn btn-sm ${familyDefault === 'en' ? 'btn-primary' : 'btn-outline'}`}
+                            className={familyDefault === 'en' ? BUTTON_SMALL_PRIMARY : BUTTON_SMALL}
+                            aria-pressed={familyDefault === 'en'}
                             onClick={() => handleFamilyDefaultChange('en')}
                             disabled={loading}
                         >
                             English
                         </button>
                         <button
-                            className={`btn btn-sm ${familyDefault === 'de' ? 'btn-primary' : 'btn-outline'}`}
+                            className={familyDefault === 'de' ? BUTTON_SMALL_PRIMARY : BUTTON_SMALL}
+                            aria-pressed={familyDefault === 'de'}
                             onClick={() => handleFamilyDefaultChange('de')}
                             disabled={loading}
                         >

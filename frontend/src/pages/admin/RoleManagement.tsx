@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ADMIN_ROLE_NAME } from '../../constants';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
 import Modal from '../../components/Modal';
-import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, BUTTON_SMALL_PRIMARY, CARD, ERROR_BOX, FIELD, FIELD_BASE, ICON_BUTTON, LABEL, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE } from '../../ui';
+import { BUTTON, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_SMALL, BUTTON_SMALL_PRIMARY, CARD, EMPTY, ERROR_BOX, FIELD, FIELD_BASE, ICON_BUTTON, LABEL, OPTION, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE } from '../../ui';
 
 const ROLES = 'grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-8';
 
@@ -257,7 +257,7 @@ const RoleManagement: React.FC = () => {
             {error && <div role="alert" className={`${ERROR_BOX} mb-8`}>{error}</div>}
 
             {loadError && (
-                <div className="empty-state border-danger!">
+                <div className={`${EMPTY} border-danger!`}>
                     <p role="alert" className="text-danger">⚠️ {loadError}</p>
                     <button className={BUTTON_SMALL} onClick={fetchRoles}>
                         Retry Loading

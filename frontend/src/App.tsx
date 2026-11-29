@@ -15,6 +15,7 @@ import i18n from './i18n';
 import { getMe, goToHubLogout, renewsAtHub } from './api';
 import { ADMIN_ROLE_NAME } from './constants';
 import './index.css';
+import { PAGE } from './ui';
 
 // Route-level code-splitting: each page loads as a separate JS chunk on first navigation.
 // DashboardLayout, FamilyDashboardView, and ErrorBoundary are kept eager
@@ -113,7 +114,7 @@ function App() {
             <UserContext.Provider value={{ currentUser, refreshUser, logout: handleLogout }}>
               <NotificationProvider>
                 <Suspense fallback={
-                  <div className="page-container fade-in" style={{ paddingTop: '2rem' }}>
+                  <div className={`${PAGE} pt-8`}>
                     <SkeletonLoader type="title" className="mb-4" />
                     <SkeletonLoader type="card" count={3} />
                   </div>

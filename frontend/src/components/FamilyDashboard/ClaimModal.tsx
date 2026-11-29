@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import type { User } from '../../types';
+import { BUTTON_SECONDARY } from '../../ui';
 
 export interface ClaimModalProps {
     taskName: string;
@@ -30,7 +31,7 @@ export default function ClaimModal({ taskName, users, onSelectUser, onClose }: C
                 ))}
             </div>
 
-            <button className="btn btn-secondary modal-close-btn" onClick={onClose}>
+            <button className={`${BUTTON_SECONDARY} mt-4 w-full`} onClick={onClose}>
                 {t('common.cancel')}
             </button>
         </Modal>

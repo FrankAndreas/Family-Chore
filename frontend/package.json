@@ -9,7 +9,7 @@
     "dev": "vite",
     "prebuild": "npm run theme:copy",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-colors.mjs --self-test && node scripts/check-colors.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
