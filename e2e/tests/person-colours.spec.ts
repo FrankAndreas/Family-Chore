@@ -32,8 +32,9 @@ test("the family dashboard marks each person's tasks with their colour", async (
     const group = heading.locator('xpath=..');
     const card = group.locator('.glass-card').filter({ has: page.getByRole('heading', { name }) });
     await expect(card).toBeVisible();
-    const edge = await card.evaluate(e => ({ color: getComputedStyle(e).borderLeftColor, width: getComputedStyle(e).borderLeftWidth }));
-    expect(edge).toEqual({ color: 'rgb(249, 115, 22)', width: '6px' });
+    // An inner shadow, not a border: it follows the card's rounded corners and shifts nothing
+    await expect(card).toHaveCSS('box-shadow', /rgb\(249, 115, 22\) 6px 0px 0px 0px inset/);
+    await expect(card).toHaveCSS('border-left-width', '1px');
     // The avatar by their name: a circle in their colour
     const avatar = heading.locator('[data-person-avatar]');
     await expect(avatar).toHaveCSS('background-color', 'rgb(249, 115, 22)');
@@ -46,6 +47,7 @@ test("a child's own tasks have their colour", async ({ page, request }) => {
     await login(page, child, '/dashboard');
     const card = page.locator('div.rounded-control').filter({ has: page.getByRole('heading', { name }) });
     await expect(card).toBeVisible();
-    await expect(card).toHaveCSS('border-left-color', 'rgb(249, 115, 22)');
-    await expect(card).toHaveCSS('border-left-width', '6px');
+    await expect(card).toHaveCSS('box-shadow', /rgb\(249, 115, 22\) 6px 0px 0px 0px inset/);
+    // Their avatar by the welcome line
+    await expect(page.locator('[data-person-avatar]').first()).toHaveCSS('background-color', 'rgb(249, 115, 22)');
 });

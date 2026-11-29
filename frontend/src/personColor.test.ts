@@ -23,8 +23,8 @@ describe('textOn', () => {
 });
 
 describe('assigneeEdge', () => {
-    it('is a 6px left edge in the colour, grey for nobody', () => {
-        expect(assigneeEdge({ color: '#f97316' }).borderLeft).toBe('6px solid #f97316');
-        expect(assigneeEdge(null).borderLeft).toBe('6px solid #64748b');
+    it('is a 6px inner left edge in the colour, grey for nobody', () => {
+        expect(assigneeEdge({ color: '#f97316' }).boxShadow).toBe('inset 6px 0 0 #f97316, var(--fh-shadow-card)');
+        expect(assigneeEdge(null).boxShadow).toBe('inset 6px 0 0 #64748b, var(--fh-shadow-card)');
     });
 });

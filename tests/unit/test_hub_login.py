@@ -2,6 +2,7 @@
 
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -463,8 +464,9 @@ def test_the_migration_leaves_the_colour_empty(tmp_path, monkeypatch):
 
     url = f"sqlite:///{tmp_path}/old.db"
     monkeypatch.setattr("backend.database.SQLALCHEMY_DATABASE_URL", url)
-    config = Config("backend/alembic.ini")
-    config.set_main_option("script_location", "backend/migrations")
+    backend = Path(__file__).resolve().parents[2] / "backend"
+    config = Config(str(backend / "alembic.ini"))
+    config.set_main_option("script_location", str(backend / "migrations"))
     command.upgrade(config, "b2c3d4e5f6a7")
     with sqlite3.connect(tmp_path / "old.db") as conn:
         conn.execute("INSERT INTO roles (name, multiplier_value) VALUES ('Kid', 1.0)")

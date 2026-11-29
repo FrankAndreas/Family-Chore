@@ -377,7 +377,14 @@ test('person colours in the light look', async ({ page, request }) => {
     await login(page, child, '/dashboard');
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await noViolations(page, 'child, yellow');
-    await page.goto('/family-dashboard');
-    await expect(page.getByRole('heading', { name }).first()).toBeVisible();
-    await noViolations(page, 'family dashboard, yellow');
+    // The family dashboard has the family's look, not the person's
+    expect((await request.put(`${API}/settings/theme/family`, { data: { theme: 'light' }, headers: auth })).ok()).toBe(true);
+    try {
+        await page.goto('/family-dashboard');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+        await expect(page.getByRole('heading', { name }).first()).toBeVisible();
+        await noViolations(page, 'family dashboard, yellow');
+    } finally {
+        await request.put(`${API}/settings/theme/family`, { data: { theme: 'aurora' }, headers: auth });
+    }
 });

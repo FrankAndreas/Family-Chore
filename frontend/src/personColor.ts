@@ -9,9 +9,10 @@ export function personColor(user?: { color?: string | null } | null): string {
 }
 
 // The planner's stripe: a coloured left edge on a card marks whose it is. Only the edge carries the colour, so the
-// card's text keeps the theme's contrast whatever colour a person picks
+// card's text keeps the theme's contrast whatever colour a person picks. An inner shadow, not a border: it follows
+// the card's rounded corners (a border tapers into a crescent) and shifts nothing; the card's own shadow stays
 export function assigneeEdge(user?: { color?: string | null } | null): CSSProperties {
-    return { borderLeft: `6px solid ${personColor(user)}` };
+    return { boxShadow: `inset 6px 0 0 ${personColor(user)}, var(--fh-shadow-card)` };
 }
 
 // Black or white, whichever is easier to read on the colour: a person picks any colour, and white on a light one
