@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { getUserDailyTasks, completeTask, getTasks, getUserTransactions, uploadTaskPhoto } from '../../api';
 import type { TaskInstance, Task, Transaction, TransactionFilters } from '../../types';
 import { SkeletonLoader } from '../../components/SkeletonLoader';
+import PersonAvatar from '../../components/PersonAvatar';
+import { assigneeEdge } from '../../personColor';
 import PhotoDropzone from '../../components/PhotoDropzone';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -171,6 +173,7 @@ const UserDashboard: React.FC = () => {
             <header className={PAGE_HEADER}>
                 <h1 className={PAGE_TITLE}>{t('dashboard.myDashboard', 'My Dashboard')}</h1>
                 <p className={PAGE_SUBTITLE}>
+                    <PersonAvatar user={currentUser} className="mr-2 align-middle" />
                     {t('dashboard.welcome', { defaultValue: 'Welcome, {{name}}!', name: currentUser.nickname })} 
                     {' '}
                     {t('dashboard.youHave', 'You have')} {currentUser.current_points} {t('dashboard.points', 'points')}.
@@ -232,7 +235,7 @@ const UserDashboard: React.FC = () => {
                                             const calculatedPoints = task ? Math.round(task.base_points * currentUser.role.multiplier_value) : 0;
                                             const isInReview = instance.status === 'IN_REVIEW';
                                             return (
-                                                <div key={instance.id} className="flex items-center justify-between gap-8 rounded-control border border-line bg-surface p-8 transition-colors hover:bg-hover max-md:flex-col max-md:items-stretch">
+                                                <div key={instance.id} style={assigneeEdge(currentUser)} className="flex items-center justify-between gap-8 rounded-control border border-line bg-surface p-8 transition-colors hover:bg-hover max-md:flex-col max-md:items-stretch">
                                                     <div className="flex-1">
                                                         <h3 className="mb-1 text-base font-bold">{task?.name || `Task #${instance.task_id}`}</h3>
                                                         <p className="mb-4 text-sm leading-snug text-muted">{task?.description || t('dashboard.noDescription', 'No description')}</p>

@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TaskInstance, User } from '../../types';
+import PersonAvatar from '../PersonAvatar';
+import { assigneeEdge } from '../../personColor';
 import { BUTTON, CARD_GRID, EMPTY, EMPTY_ICON, FADE_IN, ITEM_CARD } from '../../ui';
 
 export interface TasksTabProps {
@@ -58,6 +60,7 @@ export default function TasksTab({
                                 >
                                     ▾
                                 </span>
+                                <PersonAvatar user={user} />
                                 {user.nickname}
                                 <span className="text-base font-normal text-muted">
                                     ({userTasks.length})
@@ -67,7 +70,7 @@ export default function TasksTab({
                         {!isCollapsed && (
                             <div className={CARD_GRID} id={`user-tasks-${user.id}`}>
                                 {userTasks.map(instance => (
-                                    <div key={instance.id} className={ITEM_CARD}>
+                                    <div key={instance.id} className={ITEM_CARD} style={assigneeEdge(user)}>
                                         <div>
                                             <h4 className="mb-2 text-xl font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h4>
                                             <p className="mb-2 text-muted">{instance.task?.description}</p>

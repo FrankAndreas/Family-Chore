@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { login, newPerson } from './helpers';
+import { login, newPerson, setHubColour } from './helpers';
 
 // Accessibility review 2026-11-08: axe finds nothing on any page, for a parent and a child, on the tablet and a phone,
 // so a change that breaks a label, a contrast, a landmark or a heading fails here
@@ -360,4 +360,24 @@ test('a light day in the heatmap stays visible on white', async ({ page, request
     const day = page.getByRole('button', { name: /: 1 task/ }).first();
     await expect(day).toBeVisible();
     expect(await day.evaluate(e => getComputedStyle(e).borderTopWidth)).not.toBe('0px');
+});
+
+// A light person colour (yellow): the cards' text stays readable, because only the edge and the avatar carry it
+test('person colours in the light look', async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const API = 'http://localhost:8160';
+    const parent = await newPerson(request, 'PARENT');
+    const child = await newPerson(request, 'CHILD');
+    await setHubColour(request, child, '#facc15');
+    const auth = { Authorization: `Bearer ${parent.token}` };
+    const name = `Bett machen ${Date.now().toString(36)}`;
+    expect((await request.post(`${API}/tasks/`, { headers: auth, data: { name, description: 'Morgens', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' } })).ok()).toBe(true);
+    await request.post(`${API}/daily-reset/`, { headers: auth });
+    await showTheme(page, 'light');
+    await login(page, child, '/dashboard');
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await noViolations(page, 'child, yellow');
+    await page.goto('/family-dashboard');
+    await expect(page.getByRole('heading', { name }).first()).toBeVisible();
+    await noViolations(page, 'family dashboard, yellow');
 });

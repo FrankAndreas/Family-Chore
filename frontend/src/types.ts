@@ -19,6 +19,8 @@ export interface User {
     notifications_enabled?: boolean;
     // The person's look from the family hub (family-hub-theme); only in /users/me
     theme?: string;
+    // The person's colour from the family hub (#rrggbb); null: the hub's default
+    color?: string | null;
 }
 
 export interface Task {
