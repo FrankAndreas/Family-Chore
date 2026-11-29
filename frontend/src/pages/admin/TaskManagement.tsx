@@ -246,9 +246,9 @@ const TaskManagement: React.FC = () => {
     // Get schedule icon and label
     const getScheduleInfo = (type: string) => {
         switch (type) {
-            case 'daily': return { icon: '📅', label: 'Daily', tone: 'border-accent/40 bg-accent/15 text-accent' };
-            case 'weekly': return { icon: '📆', label: 'Weekly', tone: 'border-accent-3/40 bg-accent-3/15 text-accent-3' };
-            case 'recurring': return { icon: '🔄', label: 'Recurring', tone: 'border-success/40 bg-success/15 text-success' };
+            case 'daily': return { icon: '📅', label: 'Daily', tone: 'border-accent/40 bg-accent/15 text-ink' };
+            case 'weekly': return { icon: '📆', label: 'Weekly', tone: 'border-accent-3/40 bg-accent-3/15 text-ink' };
+            case 'recurring': return { icon: '🔄', label: 'Recurring', tone: 'border-success/40 bg-success/15 text-ink' };
             default: return { icon: '📋', label: type, tone: 'border-line-strong bg-hover text-muted' };
         }
     };

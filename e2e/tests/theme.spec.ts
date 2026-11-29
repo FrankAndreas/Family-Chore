@@ -119,3 +119,81 @@ test('a locked reward names its tier', async ({ page, request }) => {
     const card = page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
     await expect(card.getByText(/Locked/)).toHaveText(/Locked \(Reach Gold tier\)/);
 });
+
+// On a white card a 1px border changing colour is hard to see: a focused field also gets a ring (light themes design)
+test('a focused field shows a ring in the light themes', async ({ page, request }) => {
+    await page.route('**/users/me', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme: 'light' } });
+    });
+    await login(page, await newPerson(request, 'PARENT'), '/settings');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const field = page.getByLabel('Email Address');
+    await field.focus();
+    await expect.poll(() => field.evaluate(e => getComputedStyle(e).boxShadow)).toMatch(/rgb.*\dpx/);
+});
+
+// The family dashboard's own look, picked by a parent (light themes design 2026-11-29). One worker: the setting is
+// the family's, so each test puts it back
+const API = 'http://localhost:8160';
+const pickFamilyTheme = (request: import('@playwright/test').APIRequestContext, token: string, theme: string) =>
+    request.put(`${API}/settings/theme/family`, { data: { theme }, headers: { Authorization: `Bearer ${token}` } });
+
+test('the family dashboard shows the family theme', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    expect((await pickFamilyTheme(request, parent.token, 'pastel')).ok()).toBe(true);
+    try {
+        await login(page, parent, '/family-dashboard');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+    } finally {
+        await pickFamilyTheme(request, parent.token, 'aurora');
+    }
+});
+
+test('the family dashboard follows a new family theme', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    await pickFamilyTheme(request, parent.token, 'aurora');
+    try {
+        await login(page, parent, '/family-dashboard?themeRefresh=1000');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'aurora');
+        expect((await pickFamilyTheme(request, parent.token, 'light')).ok()).toBe(true);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light', { timeout: 5000 });
+    } finally {
+        await pickFamilyTheme(request, parent.token, 'aurora');
+    }
+});
+
+test('a parent picks the family theme in Settings, a child cannot', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    await login(page, parent, '/settings');
+    const select = page.getByLabel('Family dashboard look');
+    await expect(select).toBeVisible();
+    try {
+        await select.selectOption({ label: 'Pastel' });
+        await expect.poll(async () => (await (await request.get(`${API}/settings/theme/family`, { headers: { Authorization: `Bearer ${parent.token}` } })).json()).theme).toBe('pastel');
+    } finally {
+        await pickFamilyTheme(request, parent.token, 'aurora');
+    }
+    const child = await newPerson(request, 'CHILD');
+    await page.context().clearCookies();
+    await login(page, child, '/settings');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(page.getByLabel('Family dashboard look')).toHaveCount(0);
+});
+
+// A short hub outage must not reset a person's look to the default (only a logout or no access does)
+test('a hub outage keeps the theme', async ({ page, request }) => {
+    let down = false;
+    await page.route('**/users/me', async route => {
+        if (down) return route.fulfill({ status: 503, json: { detail: 'hub_unavailable' } });
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme: 'pastel' } });
+    });
+    await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+    down = true;
+    await page.reload();
+    await expect(page.getByRole('button', { name: /try again|nochmals|erneut/i })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+});

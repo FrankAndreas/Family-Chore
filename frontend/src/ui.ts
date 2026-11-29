@@ -2,7 +2,7 @@
 // hub. Base classes carry no width or size, so no element gets two classes for one property
 export const CARD = 'glass-card';
 export const FIELD_BASE =
-    'rounded-control border border-line-strong bg-field text-ink placeholder:text-muted focus:border-accent focus:outline-none';
+    'rounded-control border border-line-strong bg-field text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent';
 // The page's font at body size. A field with a font of
 // its own (monospace, larger) takes FIELD_BASE and its own font classes: two font utilities on one element compete
 export const FIELD = `${FIELD_BASE} w-full p-3 font-[inherit] text-base`;

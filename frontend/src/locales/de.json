@@ -311,7 +311,8 @@
         "pushNotificationsEnabled": "Benachrichtigungen sind für dieses Gerät aktiviert.",
         "pushNotificationsDisabled": "Aktiviere Benachrichtigungen, um über Aufgaben und Belohnungen auf dem Laufenden zu bleiben.",
         "pushNotSupported": "Push-Benachrichtigungen werden von diesem Browser nicht unterstützt.",
-        "saveSettings": "Einstellungen speichern"
+        "saveSettings": "Einstellungen speichern",
+        "familyTheme": "Aussehen der Familienübersicht"
     },
     "analytics": {
         "title": "Analyse-Dashboard",
@@ -368,5 +369,10 @@
         "hubDownTitle": "Anmelden geht gerade nicht",
         "hubDown": "Der Familien-Hub oder die Ämtli-App antwortet gerade nicht (vielleicht startet das NAS neu).",
         "retry": "Nochmals versuchen"
+    },
+    "themes": {
+        "aurora": "Aurora",
+        "light": "Hell",
+        "pastel": "Pastell"
     }
 }

@@ -17,9 +17,21 @@ async function noViolations(page: Page, state: string) {
     expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), state).toEqual([]);
 }
 
-test('a parent\'s pages', async ({ page, request }) => {
+// Every theme (light themes design 2026-11-29): only the person's theme in the answer the page sees is changed
+const THEMES = ['aurora', 'light', 'pastel'];
+async function showTheme(page: Page, theme: string) {
+    await page.route('**/users/me', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme } });
+    });
+}
+
+for (const theme of THEMES) test(`a parent's pages (${theme})`, async ({ page, request }) => {
     test.setTimeout(120_000);
+    await showTheme(page, theme);
     const errors = await login(page, await newPerson(request, 'PARENT'));
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page).toHaveURL(/\/admin$/);
     for (const path of ['/admin', '/admin/users', '/admin/tasks', '/admin/roles', '/admin/analytics', '/dashboard', '/rewards', '/settings', '/family-dashboard']) {
         await page.goto(path);
@@ -28,8 +40,10 @@ test('a parent\'s pages', async ({ page, request }) => {
     expect(errors).toEqual([]);
 });
 
-test('a child\'s pages', async ({ page, request }) => {
+for (const theme of THEMES) test(`a child's pages (${theme})`, async ({ page, request }) => {
+    await showTheme(page, theme);
     const errors = await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const path of ['/dashboard', '/rewards', '/settings']) {
         await page.goto(path);
         await noViolations(page, path);
@@ -277,4 +291,73 @@ test('focus after deleting a reward', async ({ page, request }) => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name, exact: true })).toBeHidden();
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
+});
+
+// The task cards' schedule chips are tinted by role: readable on white too (light themes design 2026-11-29)
+for (const theme of ['light', 'pastel']) test(`the task cards' chips (${theme})`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    for (const [prefix, schedule_type] of [['Giessen', 'daily'], ['Putzen', 'weekly'], ['Fenster', 'recurring']] as const) {
+        const made = await request.post('http://localhost:8160/tasks/', { headers, data: {
+            name: `${prefix} ${theme} ${Date.now().toString(36)}`, description: 'Eine Aufgabe', base_points: 5, schedule_type,
+            default_due_time: schedule_type === 'weekly' ? 'Monday' : '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } });
+        expect(made.ok()).toBe(true);
+    }
+    await showTheme(page, theme);
+    await login(page, parent, '/admin/tasks');
+    await expect(page.getByText('Daily').first()).toBeVisible();
+    await noViolations(page, '/admin/tasks');
+});
+
+// The family dashboard in the light family themes: its tabs and the split dialog (tinted state boxes) stay readable
+for (const theme of ['light', 'pastel']) test(`the family dashboard (${theme})`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    const reward = `Kino ${theme} ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/rewards/', { headers, data: { name: reward, cost_points: 1, description: 'Ein Film', tier_level: 1 } })).ok()).toBe(true);
+    // Points to spend (the tab lists only rewards someone can afford): the parent does a task of their own
+    const task = `Tisch ${theme} ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
+        description: 'Decken', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    await request.post('http://localhost:8160/daily-reset/', { headers });
+    const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
+    const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
+    expect(mine).toBeTruthy();
+    expect((await request.post(`http://localhost:8160/tasks/${mine!.id}/complete`, { headers })).ok()).toBe(true);
+    expect((await request.put('http://localhost:8160/settings/theme/family', { headers, data: { theme } })).ok()).toBe(true);
+    try {
+        await login(page, parent, '/family-dashboard');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await noViolations(page, 'tasks');
+        await page.getByRole('button', { name: /Rewards/ }).click();
+        await noViolations(page, 'rewards');
+        const card = page.getByRole('heading', { name: reward, exact: true }).first().locator('xpath=ancestor::div[.//button][1]');
+        await card.getByRole('button', { name: /Redeem/ }).first().click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await noViolations(page, 'split dialog');
+    } finally {
+        await request.put('http://localhost:8160/settings/theme/family', { headers, data: { theme: 'aurora' } });
+    }
+});
+
+// A day with one chore must not look weaker than a day with none (an outline) on a white card: every filled day has
+// a success outline too (final review 2026-11-29)
+test('a light day in the heatmap stays visible on white', async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    const task = `Blumen ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
+        description: 'Giessen', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    await request.post('http://localhost:8160/daily-reset/', { headers });
+    const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
+    const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
+    expect((await request.post(`http://localhost:8160/tasks/${mine!.id}/complete`, { headers })).ok()).toBe(true);
+    await showTheme(page, 'light');
+    await login(page, parent, '/admin/analytics');
+    const day = page.getByRole('button', { name: /: 1 task/ }).first();
+    await expect(day).toBeVisible();
+    expect(await day.evaluate(e => getComputedStyle(e).borderTopWidth)).not.toBe('0px');
 });

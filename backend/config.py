@@ -28,3 +28,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# The looks of family-hub-theme this app knows (a test keeps it equal to the installed package's list); a person's
+# theme comes from the hub, the family dashboard's is picked by a parent
+THEMES: tuple[str, ...] = ("aurora", "light", "pastel")
+DEFAULT_THEME = "aurora"

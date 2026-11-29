@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timezone
 from typing import Optional, List
@@ -324,14 +325,21 @@ def get_system_setting(
 def set_system_setting(db: Session, key: str, value: str,
                        description: Optional[str] = None) -> models.SystemSettings:
     setting = get_system_setting(db, key)
-    if setting:
-        setting.value = value
-        if description:
-            setting.description = description
-    else:
+    if setting is None:
         setting = models.SystemSettings(
             key=key, value=value, description=description)
         db.add(setting)
+        try:
+            db.commit()
+            db.refresh(setting)
+            return setting
+        except IntegrityError:
+            # Another request created it a moment ago (two first page loads at once): change that one instead
+            db.rollback()
+            setting = db.query(models.SystemSettings).filter(models.SystemSettings.key == key).one()
+    setting.value = value
+    if description:
+        setting.description = description
     db.commit()
     db.refresh(setting)
     return setting

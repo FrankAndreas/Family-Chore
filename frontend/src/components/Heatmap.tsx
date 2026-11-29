@@ -20,12 +20,13 @@ const DAY_LABELS = [
 ];
 
 // Five levels in the theme's success colour (themes 2026-11-28): an empty day is an outline that reaches 3:1 against
-// the card, the others fill a quarter, half, three quarters or all of it
+// the card, the others fill a quarter, half, three quarters or all of it. The partly filled ones have a success
+// outline too: on a white card a quarter fill alone looked weaker than an empty day (light themes review 2026-11-29)
 const intensityClass = (count: number): string => {
     if (count === 0) return 'border border-line-strong bg-transparent';
-    if (count <= 1) return 'border-0 bg-success/25';
-    if (count <= 3) return 'border-0 bg-success/50';
-    if (count <= 5) return 'border-0 bg-success/75';
+    if (count <= 1) return 'border border-success bg-success/25';
+    if (count <= 3) return 'border border-success bg-success/50';
+    if (count <= 5) return 'border border-success bg-success/75';
     return 'border-0 bg-success shadow-[0_0_6px_var(--fh-success)]';
 };
 // One day: 16 px (12 px on a phone), grows when pointed at
