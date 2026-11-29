@@ -34,6 +34,8 @@ const CLEAN = [
     'pages/user/RewardHub/CurrentGoal.tsx',
     'pages/user/RewardHub/RewardForm.tsx',
     'pages/user/RewardHub/TierProgressBar.tsx',
+    'pages/SettingsPage.tsx',
+    'components/LanguageSwitcher.tsx',
 ];
 
 // The shared classes moved to ui.ts (part 5): no component uses them any more

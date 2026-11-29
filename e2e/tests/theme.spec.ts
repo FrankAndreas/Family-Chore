@@ -33,9 +33,11 @@ test('the family dashboard shows the default theme', async ({ page }) => {
 // Tailwind's spacing utilities work next to the old CSS (its reset is in the base layer, not above every layer)
 test('Tailwind spacing utilities take effect', async ({ page, request }) => {
     await login(page, await newPerson(request, 'PARENT'), '/settings');
-    const spaced = page.locator('.mt-4.pt-4').first();
-    await expect(spaced).toBeVisible();
-    await expect.poll(() => spaced.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
+    const save = page.getByRole('button', { name: 'Save Settings' });
+    await expect(save).toBeVisible();
+    await expect.poll(() => save.evaluate(e => getComputedStyle(e).marginTop)).toBe('16px');
+    // The email field is named by its label
+    await expect(page.getByLabel('Email Address')).toBeVisible();
 });
 
 // The history filters and badges are shared by the child dashboard and the family dashboard; their rules lived in the
