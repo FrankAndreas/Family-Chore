@@ -15,3 +15,13 @@ describe('chartTheme', () => {
         });
     });
 });
+
+// The series in the theme's own colours: tuned for its page (the fixed light hex values were 1.7–3:1 on white)
+describe('chart series', () => {
+    it('are the theme roles', () => {
+        const root = document.documentElement.style;
+        const roles = ['accent', 'accent-2', 'accent-3', 'success', 'danger', 'warning'];
+        roles.forEach((role, i) => root.setProperty(`--fh-${role}`, `rgb(${i}, 0, 0)`));
+        expect(chartTheme().series).toEqual(roles.map((_, i) => `rgb(${i}, 0, 0)`));
+    });
+});

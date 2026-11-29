@@ -197,3 +197,35 @@ test('a hub outage keeps the theme', async ({ page, request }) => {
     await expect(page.getByRole('button', { name: /try again|nochmals|erneut/i })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
 });
+
+// The family dashboard on the kitchen tablet: no flash of the default look before its family theme answers
+test('the family dashboard keeps its look while the family theme loads', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    await pickFamilyTheme(request, parent.token, 'pastel');
+    try {
+        await login(page, parent, '/family-dashboard');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+        let release = () => {};
+        const held = new Promise<void>(resolve => { release = resolve; });
+        await page.route('**/settings/theme/family', async route => { await held; await route.fallback(); });
+        try {
+            await page.reload();
+            await page.waitForTimeout(500);
+            await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+        } finally {
+            release();
+        }
+    } finally {
+        await pickFamilyTheme(request, parent.token, 'aurora');
+    }
+});
+
+// A parent's failed save of the family theme says so, and the select shows what is stored
+test('a failed save of the family theme says so', async ({ page, request }) => {
+    await login(page, await newPerson(request, 'PARENT'), '/settings');
+    await page.route('**/settings/theme/family', route => route.request().method() === 'PUT'
+        ? route.fulfill({ status: 500, json: { detail: 'boom' } }) : route.fallback());
+    await page.getByLabel('Family dashboard look').selectOption({ label: 'Pastel' });
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByLabel('Family dashboard look')).toHaveValue('aurora');
+});

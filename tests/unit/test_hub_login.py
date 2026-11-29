@@ -29,6 +29,10 @@ def family_hub(monkeypatch):
     yield fake
     hub.client.forget()
     hub_people.forget()
+    # Hub ids start at 1 in every test: no forced-refresh memory from the last one
+    from backend import dependencies
+
+    dependencies._forced_for.clear()
 
 
 @pytest.fixture
@@ -386,3 +390,20 @@ def test_a_look_that_differs_during_an_outage_keeps_the_person_in(hub_client, fa
     family_hub.down = True
     response = me(hub_client)
     assert response.status_code == 200 and response.json()["theme"] == "pastel"
+
+
+def test_a_look_the_kept_login_lags_behind_is_refreshed_once(hub_client, family_hub, db_session, monkeypatch):
+    # The people kept here already have the new theme, the login the client keeps (up to a minute, or its grace answer
+    # during an outage) still the old one: one forced refresh can't settle that, so it isn't repeated on every request
+    from dataclasses import replace
+
+    assert me(hub_client).json()["theme"] == "aurora"
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], theme="pastel")
+    row(db_session, ADMIN).theme = "pastel"
+    db_session.commit()
+    calls = []
+    real = hub.client.fetch_people
+    monkeypatch.setattr(hub.client, "fetch_people", lambda login_: calls.append(1) or real(login_))
+    for _ in range(3):
+        assert me(hub_client).status_code == 200
+    assert len(calls) <= 1

@@ -47,8 +47,8 @@ function App() {
   // works without a login, so this asks without being sent to the hub
   useEffect(() => {
     if (window.location.pathname.startsWith('/family-dashboard')) {
-      // Nobody logged in on the family dashboard: the default look, never the last person's
-      applyTheme(null);
+      // The family dashboard shows the family's look, which it asks for itself (useFamilyTheme): until then the
+      // remembered one stays, so the kitchen tablet doesn't flash the default (light themes minors)
       return;
     }
     getMe()

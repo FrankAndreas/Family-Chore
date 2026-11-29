@@ -312,7 +312,8 @@
         "pushNotificationsDisabled": "Aktiviere Benachrichtigungen, um über Aufgaben und Belohnungen auf dem Laufenden zu bleiben.",
         "pushNotSupported": "Push-Benachrichtigungen werden von diesem Browser nicht unterstützt.",
         "saveSettings": "Einstellungen speichern",
-        "familyTheme": "Aussehen der Familienübersicht"
+        "familyTheme": "Aussehen der Familienübersicht",
+        "familyThemeFailed": "Das Aussehen der Familienübersicht konnte nicht gespeichert werden. Bitte nochmals versuchen."
     },
     "analytics": {
         "title": "Analyse-Dashboard",

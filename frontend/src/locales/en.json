@@ -312,7 +312,8 @@
         "pushNotificationsDisabled": "Enable notifications to stay updated on chores and rewards.",
         "pushNotSupported": "Push notifications are not supported by this browser.",
         "saveSettings": "Save Settings",
-        "familyTheme": "Family dashboard look"
+        "familyTheme": "Family dashboard look",
+        "familyThemeFailed": "Couldn't save the family dashboard look. Please try again."
     },
     "weekdays": {
         "monday": "Monday",
