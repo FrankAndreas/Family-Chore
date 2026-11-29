@@ -181,3 +181,19 @@ test('a parent picks the family theme in Settings, a child cannot', async ({ pag
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(page.getByLabel('Family dashboard look')).toHaveCount(0);
 });
+
+// A short hub outage must not reset a person's look to the default (only a logout or no access does)
+test('a hub outage keeps the theme', async ({ page, request }) => {
+    let down = false;
+    await page.route('**/users/me', async route => {
+        if (down) return route.fulfill({ status: 503, json: { detail: 'hub_unavailable' } });
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme: 'pastel' } });
+    });
+    await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+    down = true;
+    await page.reload();
+    await expect(page.getByRole('button', { name: /try again|nochmals|erneut/i })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+});
