@@ -92,9 +92,10 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                     <div key={user.id} className="flex items-center justify-between border-b border-line py-2">
                         <span className="flex items-center gap-2">
                             {user.nickname}
-                            <span className="text-[0.8rem] opacity-60">({user.current_points} {t('common.pts')})</span>
+                            <span className="text-[0.8rem] text-muted">({user.current_points} {t('common.pts')})</span>
                         </span>
                         <input
+                            aria-label={`${user.nickname} (${t('common.pts')})`}
                             type="number"
                             inputMode="numeric"
                             min={0}
@@ -118,7 +119,7 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                 ))}
             </div>
 
-            <div className={`mb-6 rounded-xl p-4 text-center text-[1.1rem] font-semibold ${isExact ? 'bg-success/20 text-success' : remaining < 0 ? 'bg-danger/20 text-danger' : 'bg-warning/20 text-warning'}`}>
+            <div className={`mb-6 rounded-xl p-4 text-center text-[1.1rem] font-semibold text-ink ${isExact ? 'bg-success/15' : remaining < 0 ? 'bg-danger/15' : 'bg-warning/15'}`}>
                 {t('dashboard.total', 'Total')}: {totalContribution}/{reward.cost_points} {t('common.pts', 'pts')}
                 {isExact ? ' ✅' : remaining > 0 ? ` (${t('dashboard.needMore', { count: remaining, defaultValue: `need ${remaining} more` })})` : ` (${t('dashboard.over', { count: -remaining, defaultValue: `${-remaining} over!` })})`}
             </div>

@@ -311,7 +311,8 @@
         "pushNotificationsEnabled": "Notifications are enabled for this device.",
         "pushNotificationsDisabled": "Enable notifications to stay updated on chores and rewards.",
         "pushNotSupported": "Push notifications are not supported by this browser.",
-        "saveSettings": "Save Settings"
+        "saveSettings": "Save Settings",
+        "familyTheme": "Family dashboard look"
     },
     "weekdays": {
         "monday": "Monday",
@@ -368,5 +369,10 @@
         "hubDownTitle": "Can't log in right now",
         "hubDown": "The family hub or the chores app doesn't answer right now (perhaps the NAS is restarting).",
         "retry": "Try again"
+    },
+    "themes": {
+        "aurora": "Aurora",
+        "light": "Light",
+        "pastel": "Pastel"
     }
 }

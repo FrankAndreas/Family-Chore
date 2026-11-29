@@ -2,10 +2,10 @@ import datetime
 from datetime import timezone
 import logging
 
-from fastapi import APIRouter, Depends, BackgroundTasks
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
-from .. import schemas, crud
+from .. import config, schemas, crud
 from ..services import scheduler, notifications
 from ..database import get_db
 from ..dependencies import get_current_user, get_current_admin_user
@@ -182,3 +182,23 @@ def get_default_language(db: Session = Depends(get_db)):
             dependencies=[Depends(get_current_admin_user)])
 def set_default_language(setting: schemas.SystemSettingsBase, db: Session = Depends(get_db)):
     return crud.set_system_setting(db, "default_language", setting.value, setting.description)
+
+
+FAMILY_THEME = "family_dashboard_theme"
+
+
+@router.get("/settings/theme/family", response_model=schemas.FamilyTheme, dependencies=[Depends(get_current_user)])
+def get_family_theme(db: Session = Depends(get_db)):
+    """The family dashboard's look: it shows no person, so a parent picks one for the family (light themes design)."""
+    setting = crud.get_system_setting(db, FAMILY_THEME)
+    theme = setting.value if setting and setting.value in config.THEMES else config.DEFAULT_THEME
+    return {"theme": theme}
+
+
+@router.put("/settings/theme/family", response_model=schemas.FamilyTheme,
+            dependencies=[Depends(get_current_admin_user)])
+def set_family_theme(body: schemas.FamilyTheme, db: Session = Depends(get_db)):
+    if body.theme not in config.THEMES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_theme")
+    crud.set_system_setting(db, FAMILY_THEME, body.theme, "The family dashboard's look")
+    return {"theme": body.theme}

@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { useSwipeTabs } from '../hooks/useSwipeTabs';
 import { SkeletonLoader } from './SkeletonLoader';
 import { useFamilyDashboardData } from "../hooks/useFamilyDashboardData";
+import { useFamilyTheme } from '../hooks/useFamilyTheme';
 import { useTransactions } from "../hooks/useTransactions";
 
 // Extracted sub-components (C1 decomposition)
@@ -19,6 +20,7 @@ import { BUTTON_SECONDARY, FADE_IN, SECTION, SECTIONS, TAB_ACTIVE, TAB_IDLE } fr
 
 
 export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
+    useFamilyTheme();
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState<"tasks" | "redeem" | "history">("tasks");
     const FAMILY_TABS = ["tasks", "redeem", "history"] as const;

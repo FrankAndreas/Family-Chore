@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import FamilyThemePicker from '../components/FamilyThemePicker';
+import { THEMES } from 'family-hub-theme';
 import { useUser } from '../context/UserContext';
 import { useNotifications } from '../context/NotificationContext';
 import { updateUser } from '../api';
@@ -60,6 +62,8 @@ const SettingsPage: React.FC = () => {
                         isAdmin={currentUser?.role.name === ADMIN_ROLE_NAME}
                     />
                 </div>
+                {/* Shown once there is more than one theme; only a parent picks the family's */}
+                {currentUser?.role.name === ADMIN_ROLE_NAME && THEMES.length > 1 && <FamilyThemePicker />}
 
                 <div className={SECTION}>
                     <h3 className="mb-2 text-[1.17em] font-bold">🔔 {t('settings.notifications', 'Notifications')}</h3>

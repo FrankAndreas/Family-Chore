@@ -309,3 +309,35 @@ for (const theme of ['light', 'pastel']) test(`the task cards' chips (${theme})`
     await expect(page.getByText('Daily').first()).toBeVisible();
     await noViolations(page, '/admin/tasks');
 });
+
+// The family dashboard in the light family themes: its tabs and the split dialog (tinted state boxes) stay readable
+for (const theme of ['light', 'pastel']) test(`the family dashboard (${theme})`, async ({ page, request }, info) => {
+    test.skip(info.project.name !== 'tablet');
+    const parent = await newPerson(request, 'PARENT');
+    const headers = { Authorization: `Bearer ${parent.token}` };
+    const reward = `Kino ${theme} ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/rewards/', { headers, data: { name: reward, cost_points: 1, description: 'Ein Film', tier_level: 1 } })).ok()).toBe(true);
+    // Points to spend (the tab lists only rewards someone can afford): the parent does a task of their own
+    const task = `Tisch ${theme} ${Date.now().toString(36)}`;
+    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
+        description: 'Decken', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    await request.post('http://localhost:8160/daily-reset/', { headers });
+    const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
+    const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
+    expect(mine).toBeTruthy();
+    expect((await request.post(`http://localhost:8160/tasks/${mine!.id}/complete`, { headers })).ok()).toBe(true);
+    expect((await request.put('http://localhost:8160/settings/theme/family', { headers, data: { theme } })).ok()).toBe(true);
+    try {
+        await login(page, parent, '/family-dashboard');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await noViolations(page, 'tasks');
+        await page.getByRole('button', { name: /Rewards/ }).click();
+        await noViolations(page, 'rewards');
+        const card = page.getByRole('heading', { name: reward, exact: true }).first().locator('xpath=ancestor::div[.//button][1]');
+        await card.getByRole('button', { name: /Redeem/ }).first().click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await noViolations(page, 'split dialog');
+    } finally {
+        await request.put('http://localhost:8160/settings/theme/family', { headers, data: { theme: 'aurora' } });
+    }
+});

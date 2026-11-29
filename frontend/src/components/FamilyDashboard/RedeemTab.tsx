@@ -31,7 +31,7 @@ export default function RedeemTab({
                     <div key={user.id} className="mb-8">
                         <h3 className="mb-4 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
                             {user.nickname}
-                            <span className="ml-3 rounded-[20px] bg-warning/20 px-3 py-1 text-[0.9rem] text-warning">💎 {user.current_points} {t('common.pts', 'pts')}</span>
+                            <span className="ml-3 rounded-[20px] bg-warning/15 px-3 py-1 text-[0.9rem] text-ink">💎 {user.current_points} {t('common.pts', 'pts')}</span>
                         </h3>
                         <div className={CARD_GRID}>
                             {affordable.map(reward => (
@@ -39,7 +39,7 @@ export default function RedeemTab({
                                     <div className="reward-info">
                                         <h4 className="mb-2 text-[1.2rem] font-bold">{reward.name}</h4>
                                         {reward.description && (
-                                            <p className="mb-3 text-[0.9rem] opacity-70">{reward.description}</p>
+                                            <p className="mb-3 text-[0.9rem] text-muted">{reward.description}</p>
                                         )}
                                         <div className="text-[1.1rem] font-bold text-warning">
                                             💰 {reward.cost_points} {t('common.pts', 'pts')}

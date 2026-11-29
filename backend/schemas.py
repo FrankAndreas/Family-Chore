@@ -16,6 +16,11 @@ class SystemSettings(SystemSettingsBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FamilyTheme(BaseModel):
+    # The family dashboard's look (light themes design 2026-11-29): one of config.THEMES
+    theme: str
+
+
 class UserLanguageUpdate(BaseModel):
     preferred_language: Optional[str] = Field(
         None, pattern=r'^(en|de)?$', description="Language code: 'en', 'de', or null for default")

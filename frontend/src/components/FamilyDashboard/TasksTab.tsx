@@ -69,7 +69,7 @@ export default function TasksTab({
                                         <div>
                                             <h4 className="mb-2 text-xl font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h4>
                                             <p className="mb-2 text-muted">{instance.task?.description}</p>
-                                            <div className="mb-4 flex gap-4 text-[0.9rem] opacity-80">
+                                            <div className="mb-4 flex gap-4 text-[0.9rem] text-muted">
                                                 <span className="font-bold text-warning">💎 {instance.task?.base_points} {t('common.pts', 'pts')}</span>
                                                 <span>📅 {instance.due_time.split('T')[0]}</span>
                                             </div>
@@ -97,7 +97,7 @@ export default function TasksTab({
                                 <div>
                                     <h4 className="mb-2 text-xl font-bold">{instance.task?.name || `Task #${instance.task_id}`}</h4>
                                     <p className="mb-2 text-muted">{instance.task?.description}</p>
-                                    <div className="mb-4 flex gap-4 text-[0.9rem] opacity-80">
+                                    <div className="mb-4 flex gap-4 text-[0.9rem] text-muted">
                                         <span className="font-bold text-warning">💎 {instance.task?.base_points} {t('common.pts')}</span>
                                         <span>📅 {instance.due_time.split('T')[0]}</span>
                                     </div>

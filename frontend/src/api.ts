@@ -80,6 +80,9 @@ export async function goToHubLogout(): Promise<void> {
 
 // User APIs
 export const getMe = () => api.get<User>('/users/me');
+// The family dashboard's look, picked by a parent (light themes design 2026-11-29)
+export const getFamilyTheme = () => api.get<{ theme: string }>('/settings/theme/family', { skipAuthRedirect: true });
+export const setFamilyTheme = (theme: string) => api.put<{ theme: string }>('/settings/theme/family', { theme });
 
 export const getUsers = () => api.get('/users/');
 export const getUsersAdmin = () => api.get('/users/admin');
