@@ -3,6 +3,24 @@ import React, { useEffect, useRef } from 'react';
 // page shows through its text
 const SIZES = { small: 'max-w-[400px]', medium: 'max-w-[700px]', large: 'max-w-[1000px]' };
 
+// Focus back to the dialog's opener. When the confirm removes it a moment later (a deleted reward, a claimed task, once
+// the list reloads), to the page's main region: otherwise the keyboard starts again at the top of the page
+function restoreFocus(opener: HTMLElement | null) {
+    const toMain = () => document.querySelector<HTMLElement>('main')?.focus();
+    if (!opener?.isConnected) {
+        toMain();
+        return;
+    }
+    opener.focus();
+    const observer = new MutationObserver(() => {
+        if (opener.isConnected) return;
+        observer.disconnect();
+        if (!document.activeElement || document.activeElement === document.body) toMain();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => observer.disconnect(), 5000);
+}
+
 interface ModalProps {
     isOpen: boolean;
     onClose: () => void;
@@ -37,7 +55,7 @@ const Modal: React.FC<ModalProps> = ({
                 }
             });
             // On close, and on unmount while open (a dialog rendered only while needed): focus back to the opener
-            return () => previousFocusRef.current?.focus();
+            return () => restoreFocus(previousFocusRef.current);
         }
     }, [isOpen]);
 

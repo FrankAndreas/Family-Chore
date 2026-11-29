@@ -108,7 +108,7 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     }, [users, tasks]);
 
     if (loading) return (
-        <main className={`${FADE_IN} min-h-screen p-8`}>
+        <main className={`${FADE_IN} min-h-screen p-8 focus:outline-none`} tabIndex={-1}>
             <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
                     <h1 className="mb-2 text-[2em] font-bold">🏡 {t('dashboard.familyDashboard')}</h1>
@@ -126,7 +126,7 @@ export default function FamilyDashboard({ onExit }: { onExit: () => void }) {
     );
 
     return (
-        <main className="min-h-screen p-8">
+        <main className="min-h-screen p-8 focus:outline-none" tabIndex={-1}>
             <div className="mb-8 flex items-center justify-between text-ink">
                 <div>
                     <h1 className="text-[2em] font-bold">🏡 {t('dashboard.familyDashboard')}</h1>

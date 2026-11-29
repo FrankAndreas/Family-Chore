@@ -45,7 +45,7 @@ const RewardHub: React.FC = () => {
 
     const fetchRewards = async () => {
         try {
-            const response = await getRewards();
+            const response = await getRewards(true);
             setRewards(response.data);
         } catch (err) {
             showToast(t('rewards.toasts.load_error'), 'error');

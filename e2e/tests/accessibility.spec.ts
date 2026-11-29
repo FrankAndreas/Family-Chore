@@ -254,3 +254,27 @@ test('fields keep their own font', async ({ page, request }) => {
     const multiplier = page.getByLabel(/Multiplier for/);
     expect(await multiplier.evaluate(e => getComputedStyle(e).fontSize)).toBe('20px');
 });
+
+// A confirm that removes the button that opened its dialog (a deleted reward) leaves the keyboard in the page's main
+// region, not at the start of the page
+test('focus after deleting a reward', async ({ page, request }) => {
+    const parent = await newPerson(request, 'PARENT');
+    const name = `Kuchen ${Date.now().toString(36)}`;
+    const created = await request.post('http://localhost:8160/rewards/', {
+        headers: { Authorization: `Bearer ${parent.token}` },
+        data: { name, cost_points: 10, description: 'Süss', tier_level: 1 },
+    });
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await login(page, parent, '/rewards');
+    const card = page.getByRole('heading', { name, exact: true }).locator('xpath=ancestor::div[contains(@class,"glass-card")][1]');
+    await card.getByTitle('Delete Reward').focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    // The dialog puts the focus on its first button first
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+    await dialog.getByRole('button', { name: 'Delete' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name, exact: true })).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('MAIN');
+});
