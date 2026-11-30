@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test';
-import { FRONTEND, login, newPerson } from './helpers';
+import { FRONTEND, createTask, expect, login, newPerson, test } from './helpers';
 
 // Themes (family-hub design 2026-11-28): the family look from family-hub-theme, with the person's theme from the hub
 test('the page loads theme-init.js', async ({ request }) => {
@@ -67,10 +66,7 @@ test('a child marks a task complete', async ({ page, request }) => {
     const auth = { Authorization: `Bearer ${parent.token}` };
     // Its own name: the tests share one database
     const name = `Zimmer lüften ${Date.now().toString(36)}`;
-    const created = await request.post('http://localhost:8160/tasks/', {
-        headers: auth,
-        data: { name, description: 'Fenster auf', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' },
-    });
+    const created = await createTask(request, parent, { name, description: 'Fenster auf', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' });
     expect(created.ok(), await created.text()).toBeTruthy();
     const child = await newPerson(request, 'CHILD');
     await login(page, child, '/dashboard');

@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { login, newPerson } from './helpers';
+import { type APIRequestContext } from '@playwright/test';
+import { createTask, expect, login, newPerson, test } from './helpers';
 
 // The small things left from the family-look migration (2026-11-29)
 const API = 'http://localhost:8160';
@@ -10,8 +10,8 @@ const unique = (prefix: string) => `${prefix} ${Date.now().toString(36)}${Math.r
 // A task of a person's own for today, done, so they have points (or left open)
 async function ownTask(request: APIRequestContext, parent: Person, doer: Person, fields: Record<string, unknown> = {}, done = true) {
     const name = unique('Aufgabe');
-    expect((await request.post(`${API}/tasks/`, { headers: auth(parent), data: { name, description: 'Etwas', base_points: 5,
-        schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5, ...fields } })).ok()).toBe(true);
+    expect((await createTask(request, parent, { name, description: 'Etwas', base_points: 5,
+        schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5, ...fields })).ok()).toBe(true);
     await request.get(`${API}/users/me`, { headers: auth(doer) });
     await request.post(`${API}/daily-reset/`, { headers: auth(parent) });
     const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get(`${API}/tasks/pending`, { headers: auth(parent) })).json();

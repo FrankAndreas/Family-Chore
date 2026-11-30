@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { login, newPerson, setHubColour } from './helpers';
+import { type Page } from '@playwright/test';
+import { createTask, expect, login, newPerson, setHubColour, test } from './helpers';
 
 // Accessibility review 2026-11-08: axe finds nothing on any page, for a parent and a child, on the tablet and a phone,
 // so a change that breaks a label, a contrast, a landmark or a heading fails here
@@ -28,7 +28,8 @@ async function showTheme(page: Page, theme: string) {
 }
 
 for (const theme of THEMES) test(`a parent's pages (${theme})`, async ({ page, request }) => {
-    test.setTimeout(120_000);
+    // Nine pages, each measured by axe: about 20 s on the tablet, 35 s on a phone, even on a database with nothing left over
+    test.setTimeout(60_000);
     await showTheme(page, theme);
     const errors = await login(page, await newPerson(request, 'PARENT'));
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -96,10 +97,7 @@ test('a dialog', async ({ page, request }) => {
 // The delete-task question in its dialog is readable (its text was a fixed dark grey)
 test('the delete-task dialog', async ({ page, request }) => {
     const parent = await newPerson(request, 'PARENT');
-    const created = await request.post('http://localhost:8160/tasks/', {
-        headers: { Authorization: `Bearer ${parent.token}` },
-        data: { name: 'Plant giessen', description: 'Die Pflanzen im Wohnzimmer', base_points: 5, schedule_type: 'daily', default_due_time: '08:00' },
-    });
+    const created = await createTask(request, parent, { name: 'Plant giessen', description: 'Die Pflanzen im Wohnzimmer', base_points: 5, schedule_type: 'daily', default_due_time: '08:00' });
     expect(created.ok(), await created.text()).toBeTruthy();
     await login(page, parent, '/admin/tasks');
     await page.getByTitle('Delete Task').first().click();
@@ -299,9 +297,9 @@ for (const theme of ['light', 'pastel']) test(`the task cards' chips (${theme})`
     const parent = await newPerson(request, 'PARENT');
     const headers = { Authorization: `Bearer ${parent.token}` };
     for (const [prefix, schedule_type] of [['Giessen', 'daily'], ['Putzen', 'weekly'], ['Fenster', 'recurring']] as const) {
-        const made = await request.post('http://localhost:8160/tasks/', { headers, data: {
+        const made = await createTask(request, parent, {
             name: `${prefix} ${theme} ${Date.now().toString(36)}`, description: 'Eine Aufgabe', base_points: 5, schedule_type,
-            default_due_time: schedule_type === 'weekly' ? 'Monday' : '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } });
+            default_due_time: schedule_type === 'weekly' ? 'Monday' : '08:00', recurrence_min_days: 3, recurrence_max_days: 5 });
         expect(made.ok()).toBe(true);
     }
     await showTheme(page, theme);
@@ -319,8 +317,8 @@ for (const theme of ['light', 'pastel']) test(`the family dashboard (${theme})`,
     expect((await request.post('http://localhost:8160/rewards/', { headers, data: { name: reward, cost_points: 1, description: 'Ein Film', tier_level: 1 } })).ok()).toBe(true);
     // Points to spend (the tab lists only rewards someone can afford): the parent does a task of their own
     const task = `Tisch ${theme} ${Date.now().toString(36)}`;
-    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
-        description: 'Decken', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    expect((await createTask(request, parent, { name: task,
+        description: 'Decken', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 })).ok()).toBe(true);
     await request.post('http://localhost:8160/daily-reset/', { headers });
     const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
     const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
@@ -349,8 +347,8 @@ test('a light day in the heatmap stays visible on white', async ({ page, request
     const parent = await newPerson(request, 'PARENT');
     const headers = { Authorization: `Bearer ${parent.token}` };
     const task = `Blumen ${Date.now().toString(36)}`;
-    expect((await request.post('http://localhost:8160/tasks/', { headers, data: { name: task,
-        description: 'Giessen', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 } })).ok()).toBe(true);
+    expect((await createTask(request, parent, { name: task,
+        description: 'Giessen', base_points: 5, schedule_type: 'daily', default_due_time: '08:00', recurrence_min_days: 3, recurrence_max_days: 5 })).ok()).toBe(true);
     await request.post('http://localhost:8160/daily-reset/', { headers });
     const pending: { id: number; task?: { name: string }; user?: { nickname: string } }[] = await (await request.get('http://localhost:8160/tasks/pending', { headers })).json();
     const mine = pending.find(i => i.task?.name === task && i.user?.nickname === parent.name);
@@ -364,14 +362,13 @@ test('a light day in the heatmap stays visible on white', async ({ page, request
 
 // A light person colour (yellow): the cards' text stays readable, because only the edge and the avatar carry it
 test('person colours in the light look', async ({ page, request }) => {
-    test.setTimeout(120_000);
     const API = 'http://localhost:8160';
     const parent = await newPerson(request, 'PARENT');
     const child = await newPerson(request, 'CHILD');
     await setHubColour(request, child, '#facc15');
     const auth = { Authorization: `Bearer ${parent.token}` };
     const name = `Bett machen ${Date.now().toString(36)}`;
-    expect((await request.post(`${API}/tasks/`, { headers: auth, data: { name, description: 'Morgens', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' } })).ok()).toBe(true);
+    expect((await createTask(request, parent, { name, description: 'Morgens', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' })).ok()).toBe(true);
     await request.post(`${API}/daily-reset/`, { headers: auth });
     await showTheme(page, 'light');
     await login(page, child, '/dashboard');

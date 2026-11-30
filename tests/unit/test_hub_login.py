@@ -410,6 +410,93 @@ def test_a_look_the_kept_login_lags_behind_is_refreshed_once(hub_client, family_
     assert len(calls) <= 1
 
 
+def test_a_look_set_back_is_seen_at_once(hub_client, family_hub, db_session):
+    # A parent changes a colour A to B in the hub: the kept login still says A, one forced refresh is made. Later the
+    # person sets A again themselves: login A, stored B. What was forced for the old look must not stand in the way
+    from dataclasses import replace
+
+    assert me(hub_client).status_code == 200
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color="#22c55e")
+    row(db_session, ADMIN).color = "#22c55e"
+    db_session.commit()
+    assert me(hub_client).json()["color"] == "#22c55e"  # the kept login says A, stored B: forced once
+    hub.client.forget()
+    assert me(hub_client).json()["color"] == "#22c55e"  # the login has caught up: nothing to force any more
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color=None)
+    hub.client.forget()
+    assert me(hub_client).json()["color"] is None
+
+
+def test_a_skipped_forced_refresh_is_tried_again(hub_client, family_hub, monkeypatch):
+    # Another request's refresh was running (it may have fetched the people from before the change): a forced refresh
+    # that did nothing must not count as made
+    from dataclasses import replace
+
+    assert me(hub_client).json()["theme"] == "aurora"
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], theme="pastel")
+    hub.client.forget()
+    real = hub_people.refresh
+    skipped = []
+
+    def refresh(db, login, force=False):
+        if force and not skipped:
+            skipped.append(1)
+            return False
+        return real(db, login, force=force)
+
+    monkeypatch.setattr(hub_people, "refresh", refresh)
+    assert me(hub_client).json()["theme"] == "aurora"
+    assert me(hub_client).json()["theme"] == "pastel"
+
+
+def test_two_logins_of_one_person_dont_take_turns(hub_client, family_hub, db_session, monkeypatch):
+    # Phone and tablet: the phone's login says the look the people kept here have, the tablet's kept login an older
+    # one. The phone's requests must not make the tablet's force a hub call again each time, not even with the hub down
+    from dataclasses import replace
+
+    from family_hub_client import Login
+
+    from backend import dependencies
+
+    assert me(hub_client).json()["theme"] == "aurora"
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], theme="pastel")
+    row(db_session, ADMIN).theme = "pastel"
+    db_session.commit()
+    hub.client.forget()
+    real_session = hub.client.session
+    real_people = hub.client.fetch_people
+    calls = []
+
+    def as_admin(login_):
+        return Login(token(ADMIN)) if login_.token == "tablet-tok" else login_
+
+    def session(login_):
+        found = real_session(as_admin(login_))
+        if login_.token == "tablet-tok":
+            found = replace(found, person=replace(found.person, theme="aurora"))
+        return found
+
+    def fetch_people(login_):
+        if login_.token == "tablet-tok":
+            calls.append(1)
+        return real_people(as_admin(login_))
+
+    monkeypatch.setattr(hub.client, "session", session)
+    monkeypatch.setattr(hub.client, "fetch_people", fetch_people)
+    phone, tablet = bearer(ADMIN), {"Authorization": "Bearer tablet-tok"}
+    for _ in range(6):
+        assert hub_client.get("/users/me", headers=phone).status_code == 200
+        assert hub_client.get("/users/me", headers=tablet).status_code == 200
+    assert len(calls) <= 1
+    dependencies._forced_for.clear()
+    calls.clear()
+    family_hub.down = True
+    for _ in range(6):
+        assert hub_client.get("/users/me", headers=phone).status_code == 200
+        assert hub_client.get("/users/me", headers=tablet).status_code == 200
+    assert len(calls) <= 1
+
+
 # The person's colour (person colours design 2026-11-29)
 
 def test_colour_follows_the_hub(hub_client, family_hub):
