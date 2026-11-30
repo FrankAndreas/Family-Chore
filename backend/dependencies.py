@@ -93,20 +93,26 @@ def get_current_user(request: Request, response: Response, db: Session = Depends
             # The hub's role is newer than the row's (refreshed once a minute)
             hub_people.refresh(db, login, force=True)
             db.refresh(user)
-        elif (user.theme, user.color) != (person.theme, person.color) and _forced_for.get(person.id) != (
-            person.theme,
-            person.color,
-        ):
+        elif (user.theme, user.color) != (person.theme, person.color):
             # The look or colour picked in the hub a moment ago (light themes design 2026-11-29, person colours
             # 2026-11-29). The kept login can also be older than the people: during an outage the person kept here
             # still answers. Once per person and login look: when the login is the older one, another refresh can't
             # settle it (light themes minors)
-            _forced_for[person.id] = (person.theme, person.color)
-            try:
-                hub_people.refresh(db, login, force=True)
+            if _forced_for.get(person.id) != (person.theme, person.color):
+                try:
+                    if hub_people.refresh(db, login, force=True):
+                        _forced_for[person.id] = (person.theme, person.color)
+                    else:
+                        # Another refresh was running and may have fetched the people from before the change: wait
+                        # for it, and leave this unmarked so the next request can force again
+                        hub_people.wait_for_running(hub.TIMEOUT_SECONDS)
+                except hub.HubUnavailable:
+                    # An outage must not cause a hub call per request
+                    _forced_for[person.id] = (person.theme, person.color)
                 db.refresh(user)
-            except hub.HubUnavailable:
-                pass
+        else:
+            # Row and login agree: what was forced for an older look must not stand in the way when it changes back
+            _forced_for.pop(person.id, None)
     except hub.HubUnavailable as error:
         logger.warning("The family hub can't be reached (%s)", error)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "hub_unavailable") from None

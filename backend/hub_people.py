@@ -33,14 +33,15 @@ def forget() -> None:
     _last = None
 
 
-def refresh(db: Session, login: hub.Login, force: bool = False) -> None:
+def refresh(db: Session, login: hub.Login, force: bool = False) -> bool:
     """Take the app's people from the hub, at most every REFRESH_SECONDS unless forced. Asked with the login of the
     person using the app; when the hub answers no one (that person has no access), nothing changes. One refresh at a
-    time: other requests meanwhile go on with the people kept here instead of waiting for a slow hub."""
+    time: other requests meanwhile go on with the people kept here instead of waiting for a slow hub. True: the hub
+    was asked (HubUnavailable is still raised when it didn't answer); False: skipped, one was running or none due."""
     global _last, _running
     with _lock:
         if _running or (not force and _last is not None and time.monotonic() - _last < REFRESH_SECONDS):
-            return
+            return False
         _running = True
     try:
         try:
@@ -50,7 +51,7 @@ def refresh(db: Session, login: hub.Login, force: bool = False) -> None:
                 _last = time.monotonic() - REFRESH_SECONDS + BACKOFF_SECONDS
             raise
         if not people:
-            return
+            return True
         with _lock:
             try:
                 _apply(db, people)
@@ -59,6 +60,7 @@ def refresh(db: Session, login: hub.Login, force: bool = False) -> None:
                 db.rollback()
                 _apply(db, people)
             _last = time.monotonic()
+        return True
     finally:
         with _lock:
             _running = False

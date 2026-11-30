@@ -410,6 +410,45 @@ def test_a_look_the_kept_login_lags_behind_is_refreshed_once(hub_client, family_
     assert len(calls) <= 1
 
 
+def test_a_look_set_back_is_seen_at_once(hub_client, family_hub, db_session):
+    # A parent changes a colour A to B in the hub: the kept login still says A, one forced refresh is made. Later the
+    # person sets A again themselves: login A, stored B. What was forced for the old look must not stand in the way
+    from dataclasses import replace
+
+    assert me(hub_client).status_code == 200
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color="#22c55e")
+    row(db_session, ADMIN).color = "#22c55e"
+    db_session.commit()
+    assert me(hub_client).json()["color"] == "#22c55e"  # the kept login says A, stored B: forced once
+    hub.client.forget()
+    assert me(hub_client).json()["color"] == "#22c55e"  # the login has caught up: nothing to force any more
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], color=None)
+    hub.client.forget()
+    assert me(hub_client).json()["color"] is None
+
+
+def test_a_skipped_forced_refresh_is_tried_again(hub_client, family_hub, monkeypatch):
+    # Another request's refresh was running (it may have fetched the people from before the change): a forced refresh
+    # that did nothing must not count as made
+    from dataclasses import replace
+
+    assert me(hub_client).json()["theme"] == "aurora"
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], theme="pastel")
+    hub.client.forget()
+    real = hub_people.refresh
+    skipped = []
+
+    def refresh(db, login, force=False):
+        if force and not skipped:
+            skipped.append(1)
+            return False
+        return real(db, login, force=force)
+
+    monkeypatch.setattr(hub_people, "refresh", refresh)
+    assert me(hub_client).json()["theme"] == "aurora"
+    assert me(hub_client).json()["theme"] == "pastel"
+
+
 # The person's colour (person colours design 2026-11-29)
 
 def test_colour_follows_the_hub(hub_client, family_hub):
