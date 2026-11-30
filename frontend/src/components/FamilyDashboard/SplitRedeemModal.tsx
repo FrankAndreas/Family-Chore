@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import type { User, Reward } from '../../types';
+import PersonAvatar from '../PersonAvatar';
 import { BUTTON_SECONDARY, BUTTON_SMALL, BUTTON_SUCCESS, DIALOG_ACTIONS } from '../../ui';
 
 export interface SplitRedeemModalProps {
@@ -91,6 +92,7 @@ export default function SplitRedeemModal({ reward, users, onConfirm, onClose, re
                 {users.map(user => (
                     <div key={user.id} className="flex items-center justify-between border-b border-line py-2">
                         <span className="flex items-center gap-2">
+                            <PersonAvatar user={user} />
                             {user.nickname}
                             <span className="text-[0.8rem] text-muted">({user.current_points} {t('common.pts')})</span>
                         </span>

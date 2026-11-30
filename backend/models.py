@@ -60,6 +60,8 @@ class User(Base):
 
     # The person's look in the family hub (family-hub-theme), as the hub sends it; None: the default (Aurora)
     theme = mapped_column(String(20), nullable=True)
+    # The person's colour in the family hub (#rrggbb); None: the frontend shows the hub's default
+    color = mapped_column(String(7), nullable=True)
 
     # Gamification Polish
     current_streak = mapped_column(Integer, nullable=False, default=0)

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { User, Reward } from '../../types';
+import PersonAvatar from '../PersonAvatar';
 import { BUTTON_SUCCESS, CARD, CARD_GRID, EMPTY, EMPTY_ICON, FADE_IN } from '../../ui';
 
 export interface RedeemTabProps {
@@ -29,7 +30,8 @@ export default function RedeemTab({
 
                 return (
                     <div key={user.id} className="mb-8">
-                        <h3 className="mb-4 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
+                        <h3 className="mb-4 flex items-center gap-2 border-b border-line pb-2 text-[1.17em] font-bold text-ink">
+                            <PersonAvatar user={user} />
                             {user.nickname}
                             <span className="ml-3 rounded-[20px] bg-warning/15 px-3 py-1 text-[0.9rem] text-ink">💎 {user.current_points} {t('common.pts', 'pts')}</span>
                         </h3>

@@ -38,7 +38,7 @@ async function asHubAdmin<T = any>(request: APIRequestContext, method: string, p
 
 // A person of the test's own in the hub, with access to this app (the hub tile with the key "chores", made on first
 // use); returns their hub login. Invented names only: the repository is public
-export async function newPerson(request: APIRequestContext, role: 'PARENT' | 'CHILD' = 'PARENT'): Promise<{ name: string; token: string }> {
+export async function newPerson(request: APIRequestContext, role: 'PARENT' | 'CHILD' = 'PARENT'): Promise<{ name: string; token: string; id: number }> {
     const name = `${role === 'PARENT' ? 'Eli' : 'Kim'}${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 5)}`;
     const person = await asHubAdmin(request, 'POST', '/api/people', { name, pin: PIN, role });
     const tiles = await asHubAdmin<{ id: number; app_key: string | null; people: number[] }[]>(request, 'GET', '/api/tiles/manage');
@@ -46,7 +46,12 @@ export async function newPerson(request: APIRequestContext, role: 'PARENT' | 'CH
     if (!tile) tile = await asHubAdmin(request, 'POST', '/api/tiles', { name: 'Ämtli', local_url: FRONTEND, app_key: 'chores' });
     await asHubAdmin(request, 'PATCH', `/api/tiles/${tile!.id}`, { people: [...new Set([...tile!.people, person.id])] });
     const { token } = await hubCookies(name, PIN);
-    return { name, token };
+    return { name, token, id: person.id };
+}
+
+// A person's colour in the hub, which the app takes over with the people (a parent sets it, as in the people management)
+export async function setHubColour(request: APIRequestContext, person: { id: number }, color: string): Promise<void> {
+    await asHubAdmin(request, 'PATCH', `/api/people/${person.id}`, { color });
 }
 
 // Logged in as at home: the hub's cookie in the browser. Collects errors in the browser console for the test to check

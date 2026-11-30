@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Modal from '../Modal';
 import type { User } from '../../types';
+import PersonAvatar from '../PersonAvatar';
 import { BUTTON_SECONDARY } from '../../ui';
 
 export interface ClaimModalProps {
@@ -20,12 +21,10 @@ export default function ClaimModal({ taskName, users, onSelectUser, onClose }: C
                 {users.map(user => (
                     <button
                         key={user.id}
-                        className="w-full cursor-pointer rounded-xl border-0 bg-hover p-4 text-center [font:inherit] text-ink transition hover:-translate-y-0.5 hover:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-3"
+                        className="flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-hover p-4 text-center [font:inherit] text-ink transition hover:-translate-y-0.5 hover:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-3"
                         onClick={() => onSelectUser(user.id)}
                     >
-                        <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[image:var(--primary-gradient)] text-2xl" aria-hidden="true">
-                            {user.nickname.charAt(0).toUpperCase()}
-                        </div>
+                        <PersonAvatar user={user} size="md" className="mb-2" />
                         <div className="font-semibold">{user.nickname}</div>
                     </button>
                 ))}

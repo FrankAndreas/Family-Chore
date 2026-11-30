@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { User, Transaction } from '../../types';
+import PersonAvatar from '../PersonAvatar';
 import { BADGE_SUCCESS, BADGE_WARNING, BUTTON_SECONDARY, CARD, EMPTY, EMPTY_ICON, FADE_IN, FILTER, FILTERS, FILTER_SEARCH, OPTION, TABLE, TABLE_WRAP } from '../../ui';
 
 export interface HistoryTabProps {
@@ -27,6 +28,8 @@ export default function HistoryTab({
     const formatDate = (dateString: string) => {
         return new Date(dateString).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     };
+
+    const historyUser = (userId: number) => users.find(u => u.id === userId);
 
     const getUserName = (userId: number) => {
         return users.find(u => u.id === userId)?.nickname || `User #${userId}`;
@@ -90,7 +93,12 @@ export default function HistoryTab({
                                 {transactions.map(tx => (
                                     <tr key={tx.id}>
                                         <td>{formatDate(tx.timestamp)}</td>
-                                        <td><strong>{getUserName(tx.user_id)}</strong></td>
+                                        <td>
+                                            <span className="flex items-center gap-2">
+                                                {historyUser(tx.user_id) && <PersonAvatar user={historyUser(tx.user_id)!} />}
+                                                <strong>{getUserName(tx.user_id)}</strong>
+                                            </span>
+                                        </td>
                                         <td>
                                             <span className={tx.type === 'EARN' ? BADGE_SUCCESS : BADGE_WARNING}>
                                                 <span aria-hidden="true">{tx.type === 'EARN' ? '📈 ' : '📉 '}</span>{tx.type === 'EARN' ? t('dashboard.earnType', 'EARN') : t('dashboard.redeemType', 'REDEEM')}

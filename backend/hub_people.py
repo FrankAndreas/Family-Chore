@@ -133,6 +133,7 @@ def _apply(db: Session, people: list[hub.HubPerson]) -> None:
             row.role_id = _role(db, NEW_CHILD_ROLE).id
         row.preferred_language = person.language if person.language in ("de", "en") else None
         row.theme = person.theme
+        row.color = person.color
         row.is_active = True
     for row in rows:
         if row.id not in listed:
