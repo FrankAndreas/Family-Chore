@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, test as base, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 
 // The Python with the backend's packages; a path is made absolute (Python warns about relative ones with "..")
 const configured = process.env.E2E_PYTHON ?? 'python3';
@@ -29,11 +29,20 @@ async function hubCookies(name: string, pin: string): Promise<{ token: string; c
     }
 }
 
+// The Admin's login at the hub is kept for the worker (a bcrypt PIN check each time made every test slower); a 401 logs
+// in again
+let adminCookies: string | undefined;
+
 async function asHubAdmin<T = any>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
-    const { cookies } = await hubCookies('Admin', ADMIN_PIN);
-    const response = await request.fetch(`${HUB}${path}`, { method, data, headers: { ...HUB_HEADERS, Cookie: cookies } });
-    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBeTruthy();
-    return response.json();
+    let response: APIResponse | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        adminCookies ??= (await hubCookies('Admin', ADMIN_PIN)).cookies;
+        response = await request.fetch(`${HUB}${path}`, { method, data, headers: { ...HUB_HEADERS, Cookie: adminCookies } });
+        if (response.status() !== 401) break;
+        adminCookies = undefined;
+    }
+    expect(response!.ok(), `${method} ${path}: ${await response!.text()}`).toBeTruthy();
+    return response!.json();
 }
 
 // A person of the test's own in the hub, with access to this app (the hub tile with the key "chores", made on first
@@ -63,3 +72,24 @@ export async function login(page: Page, person: { token: string }, path = '/'): 
     await page.goto(path);
     return errors;
 }
+
+// A task for the test, deleted with its instances when the test is over. Every instance a test leaves is one more in
+// the lists of the tests after it (the daily reset makes one for each active person), which made the run slower and
+// slower
+const API = 'http://localhost:8160';
+const made: { id: number; headers: Record<string, string> }[] = [];
+
+export async function createTask(request: APIRequestContext, person: { token: string }, data: Record<string, unknown>): Promise<APIResponse> {
+    const headers = { Authorization: `Bearer ${person.token}` };
+    const response = await request.post(`${API}/tasks/`, { headers, data });
+    if (response.ok()) made.push({ id: (await response.json()).id, headers });
+    return response;
+}
+
+export const test = base.extend<{ cleanUpTasks: void }>({
+    cleanUpTasks: [async ({ request }, use) => {
+        await use();
+        for (const { id, headers } of made.splice(0)) await request.delete(`${API}/tasks/${id}`, { headers }).catch(() => {});
+    }, { auto: true }],
+});
+export { expect };

@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { login, newPerson, setHubColour } from './helpers';
+import { type APIRequestContext } from '@playwright/test';
+import { createTask, expect, login, newPerson, setHubColour, test } from './helpers';
 
 // Person colours (design 2026-11-29): the hub's colour marks a person's task cards (a 6px left edge, as the planner's
 // events) and their avatar
@@ -14,10 +14,7 @@ async function family(request: APIRequestContext, color = ORANGE) {
     await setHubColour(request, child, color);
     const auth = { Authorization: `Bearer ${parent.token}` };
     const name = `Tisch decken ${Date.now().toString(36)}`;
-    const created = await request.post(`${API}/tasks/`, {
-        headers: auth,
-        data: { name, description: 'Für alle', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' },
-    });
+    const created = await createTask(request, parent, { name, description: 'Für alle', base_points: 5, schedule_type: 'daily', default_due_time: '23:00' });
     expect(created.ok(), await created.text()).toBeTruthy();
     await request.post(`${API}/daily-reset/`, { headers: auth });
     return { parent, child, name };
