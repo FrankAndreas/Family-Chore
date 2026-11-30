@@ -449,6 +449,54 @@ def test_a_skipped_forced_refresh_is_tried_again(hub_client, family_hub, monkeyp
     assert me(hub_client).json()["theme"] == "pastel"
 
 
+def test_two_logins_of_one_person_dont_take_turns(hub_client, family_hub, db_session, monkeypatch):
+    # Phone and tablet: the phone's login says the look the people kept here have, the tablet's kept login an older
+    # one. The phone's requests must not make the tablet's force a hub call again each time, not even with the hub down
+    from dataclasses import replace
+
+    from family_hub_client import Login
+
+    from backend import dependencies
+
+    assert me(hub_client).json()["theme"] == "aurora"
+    family_hub.people[ADMIN] = replace(family_hub.people[ADMIN], theme="pastel")
+    row(db_session, ADMIN).theme = "pastel"
+    db_session.commit()
+    hub.client.forget()
+    real_session = hub.client.session
+    real_people = hub.client.fetch_people
+    calls = []
+
+    def as_admin(login_):
+        return Login(token(ADMIN)) if login_.token == "tablet-tok" else login_
+
+    def session(login_):
+        found = real_session(as_admin(login_))
+        if login_.token == "tablet-tok":
+            found = replace(found, person=replace(found.person, theme="aurora"))
+        return found
+
+    def fetch_people(login_):
+        if login_.token == "tablet-tok":
+            calls.append(1)
+        return real_people(as_admin(login_))
+
+    monkeypatch.setattr(hub.client, "session", session)
+    monkeypatch.setattr(hub.client, "fetch_people", fetch_people)
+    phone, tablet = bearer(ADMIN), {"Authorization": "Bearer tablet-tok"}
+    for _ in range(6):
+        assert hub_client.get("/users/me", headers=phone).status_code == 200
+        assert hub_client.get("/users/me", headers=tablet).status_code == 200
+    assert len(calls) <= 1
+    dependencies._forced_for.clear()
+    calls.clear()
+    family_hub.down = True
+    for _ in range(6):
+        assert hub_client.get("/users/me", headers=phone).status_code == 200
+        assert hub_client.get("/users/me", headers=tablet).status_code == 200
+    assert len(calls) <= 1
+
+
 # The person's colour (person colours design 2026-11-29)
 
 def test_colour_follows_the_hub(hub_client, family_hub):

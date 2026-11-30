@@ -15,8 +15,9 @@ from .database import get_db
 
 logger = logging.getLogger(__name__)
 
-# The login theme and colour a people refresh was last forced for, per hub person (see get_current_user)
-_forced_for: dict[int, tuple[str, Optional[str]]] = {}
+# The login theme and colour a people refresh was last forced for, per hub person and login: one person's logins on
+# several devices can carry different looks and mustn't take turns forcing (family-sized, so never pruned)
+_forced_for: dict[tuple[int, str], tuple[str, Optional[str]]] = {}
 
 COOKIE = "hub_session"
 # With the cookie, a change must carry this header: another site can make the browser send the cookie (sibling apps
@@ -94,25 +95,27 @@ def get_current_user(request: Request, response: Response, db: Session = Depends
             hub_people.refresh(db, login, force=True)
             db.refresh(user)
         elif (user.theme, user.color) != (person.theme, person.color):
+            forced_key = (person.id, hub.client._key(login))
             # The look or colour picked in the hub a moment ago (light themes design 2026-11-29, person colours
             # 2026-11-29). The kept login can also be older than the people: during an outage the person kept here
             # still answers. Once per person and login look: when the login is the older one, another refresh can't
             # settle it (light themes minors)
-            if _forced_for.get(person.id) != (person.theme, person.color):
+            if _forced_for.get(forced_key) != (person.theme, person.color):
                 try:
                     if hub_people.refresh(db, login, force=True):
-                        _forced_for[person.id] = (person.theme, person.color)
+                        _forced_for[forced_key] = (person.theme, person.color)
                     else:
                         # Another refresh was running and may have fetched the people from before the change: wait
                         # for it, and leave this unmarked so the next request can force again
                         hub_people.wait_for_running(hub.TIMEOUT_SECONDS)
                 except hub.HubUnavailable:
                     # An outage must not cause a hub call per request
-                    _forced_for[person.id] = (person.theme, person.color)
+                    _forced_for[forced_key] = (person.theme, person.color)
                 db.refresh(user)
         else:
+            forced_key = (person.id, hub.client._key(login))
             # Row and login agree: what was forced for an older look must not stand in the way when it changes back
-            _forced_for.pop(person.id, None)
+            _forced_for.pop(forced_key, None)
     except hub.HubUnavailable as error:
         logger.warning("The family hub can't be reached (%s)", error)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "hub_unavailable") from None
