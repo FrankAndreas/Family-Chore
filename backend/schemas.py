@@ -261,7 +261,8 @@ class TaskInstance(TaskInstanceBase):
     completed_at: Optional[datetime] = None
     completion_photo_url: Optional[str] = None
     task: Optional[Task] = None  # Include task details for Family Dashboard
-    user: Optional[User] = None  # Include user details
+    # Shown to any logged-in person (the family dashboard): the public part only, never the e-mail address or look
+    user: Optional[UserPublic] = None
 
     model_config = ConfigDict(from_attributes=True)
 

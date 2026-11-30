@@ -206,3 +206,22 @@ def test_upload_photo_forbidden_for_other_user(client, db_session, seeded_db, ad
     app.dependency_overrides[get_current_user] = lambda: admin_user
 
     assert resp.status_code == 403, resp.text
+
+
+def test_pending_tasks_do_not_show_the_assignees_email(client, db_session, seeded_db):
+    # The family dashboard lists every pending task with its person, for any logged-in person (also a child): the
+    # person's e-mail address and look are not theirs to see
+    role = db_session.query(models.Role).first()
+    task = models.Task(name="Private", description="D", base_points=5,
+                       assigned_role_id=role.id, schedule_type="daily", default_due_time="12:00")
+    user = models.User(nickname="WithMail", role_id=role.id, email="with.mail@example.com", theme="pastel")
+    db_session.add_all([task, user])
+    db_session.commit()
+    db_session.add(models.TaskInstance(task_id=task.id, user_id=user.id, due_time=datetime.now(), status="PENDING"))
+    db_session.commit()
+
+    resp = client.get("/tasks/pending")
+    assert resp.status_code == 200, resp.text
+    person = next(i["user"] for i in resp.json() if i["user_id"] == user.id)
+    assert person["nickname"] == "WithMail"
+    assert "email" not in person and "theme" not in person
