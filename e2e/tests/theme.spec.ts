@@ -225,3 +225,17 @@ test('a failed save of the family theme says so', async ({ page, request }) => {
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByLabel('Family dashboard look')).toHaveValue('aurora');
 });
+
+// The phone's browser bar takes the theme's page colour, after the login and from the first paint of the next load
+test("the phone's browser bar has the theme's colour", async ({ page, request }) => {
+    await page.route('**/users/me', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), theme: 'pastel' } });
+    });
+    await login(page, await newPerson(request, 'CHILD'), '/dashboard');
+    const bar = page.locator('meta[name="theme-color"]');
+    await expect(bar).toHaveAttribute('content', '#fbf7f1');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'pastel');
+    await expect(bar).toHaveAttribute('content', '#fbf7f1');
+});
