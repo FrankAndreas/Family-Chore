@@ -280,11 +280,18 @@ sudo docker tag ghcr.io/frankandreas/family-chore-frontend:previous ghcr.io/fran
 # 2. Restore the database from the backup taken right before the update
 #    (the new version may have migrated it). Changes made since the update are lost.
 sudo docker stop chorespec-backend
-#    Postgres:
+#    Postgres (gzip -t first: a damaged backup must not replace the database):
+gzip -t db-backups/chorespec-YYYYMMDD-HHMMSS.sql.gz &&
 gunzip -c db-backups/chorespec-YYYYMMDD-HHMMSS.sql.gz | sudo docker exec -i chorespec-postgres sh -c \
   'psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" && psql -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'
 #    SQLite:
-sudo sh -c 'gunzip -c db-backups/chorespec-YYYYMMDD-HHMMSS.sqlite.gz > data/chorespec.db'
+#    The backup is unpacked next to the database and replaces it only if it is whole: after an
+#    error from gunzip the database is as it was; take an older backup then. Files that a killed
+#    container left beside the database go too: SQLite would apply them to the restored one.
+sudo sh -c 'cp -p data/chorespec.db data/restored.db &&
+    gunzip -c db-backups/chorespec-YYYYMMDD-HHMMSS.sqlite.gz > data/restored.db &&
+    rm -f data/chorespec.db-journal data/chorespec.db-wal data/chorespec.db-shm &&
+    mv data/restored.db data/chorespec.db'
 
 # 3. Start the previous version
 sudo docker-compose up -d backend frontend
