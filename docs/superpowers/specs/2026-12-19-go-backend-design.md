@@ -38,7 +38,7 @@ Groundwork already merged: Postgres removed (PR #131), SMTP removed and push no 
 ## Approaches
 
 1. **A Go port next to Python, switched by image (picked).** The path of the four earlier moves: `backend-go/`, its
-   own image `ghcr.io/frankandreas/family-chore/backend-go`, switched (and switched back) by the image line on the NAS.
+   own image `ghcr.io/frankandreas/family-chore-backend-go`, switched (and switched back) by the image line on the NAS.
 2. *A rewrite with API cleanups:* rejected, it breaks the drop-in and the way back, and the frontend would change.
 3. *Tuning Python:* rejected, the earlier moves showed the gain is in the runtime, not the settings.
 
