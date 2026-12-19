@@ -162,10 +162,10 @@ jobs:
 
       - name: Build and Smoke Test
         run: |
-          # The backend runs as PUID:PGID and keeps its SQLite database in ./data: run it as
-          # the runner's user, which owns the folders it needs
+          # The backend runs as PUID:PGID (default 999:999, the image's user, which also owns
+          # /app/backend where missing push keys are written) and keeps its SQLite database in ./data
           mkdir -p data uploads backups
-          export PUID="$(id -u)" PGID="$(id -g)"
+          sudo chown 999:999 data uploads backups
 
           # 1. Start services using docker compose
           docker compose up -d --build
