@@ -2,14 +2,13 @@ import datetime
 from datetime import timezone
 import logging
 
-from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from .. import config, schemas, crud
-from ..services import scheduler, notifications
+from ..services import scheduler
 from ..database import get_db
 from ..dependencies import get_current_user, get_current_admin_user
-from ..notifications_service import send_email_background
 from ..events import broadcaster
 
 logger = logging.getLogger(__name__)
@@ -141,28 +140,11 @@ async def import_tasks(import_data: schemas.TasksImport, db: Session = Depends(g
 
 @router.post("/daily-reset/", response_model=schemas.DailyResetResponse,
              dependencies=[Depends(get_current_admin_user)])
-def trigger_daily_reset(background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def trigger_daily_reset(db: Session = Depends(get_db)):
     logger.info("Triggering daily reset...")
     count = scheduler.generate_daily_instances(db)
-
-    # Send daily reminders via Email
-    users_to_notify = notifications.get_users_with_pending_daily_tasks(db)
-    notified_count = 0
-    for user in users_to_notify:
-        if user.email:
-            send_email_background(
-                background_tasks,
-                to_email=str(user.email),
-                subject="Your Daily Chores Await!",
-                body=f"Hi {user.nickname},\n\nYou have uncompleted daily chores waiting for you. Let's get them done!"
-            )
-            notified_count += 1
-
-    logger.info(
-        f"Daily reset complete. Created {count} task instances. Queued {notified_count} emails.")
-    return schemas.DailyResetResponse(
-        message=f"Daily reset complete. Created {count} task instances. Queued {notified_count} emails."
-    )
+    logger.info(f"Daily reset complete. Created {count} task instances.")
+    return schemas.DailyResetResponse(message=f"Daily reset complete. Created {count} task instances.")
 
 
 @router.get("/settings/language/default",

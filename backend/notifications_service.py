@@ -1,9 +1,7 @@
-import smtplib
 import logging
 import json
 import base64
 from pathlib import Path
-from email.message import EmailMessage
 from fastapi import BackgroundTasks
 from .database import SessionLocal
 from .services import notifications
@@ -16,13 +14,6 @@ except ImportError:
     WebPushException = Exception
 
 logger = logging.getLogger(__name__)
-
-# Default config for SMTP/Resend
-SMTP_SERVER = settings.SMTP_SERVER
-SMTP_PORT = settings.SMTP_PORT
-SMTP_USERNAME = settings.SMTP_USERNAME
-SMTP_PASSWORD = settings.SMTP_PASSWORD
-DEFAULT_FROM_EMAIL = settings.DEFAULT_FROM_EMAIL
 
 VAPID_CLAIMS_EMAIL = settings.VAPID_CLAIMS_EMAIL
 
@@ -100,47 +91,6 @@ def _load_vapid_keys() -> tuple[str, str]:
 
 
 VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY = _load_vapid_keys()
-
-
-def send_email_sync(to_email: str, subject: str, body: str):
-    """
-    Synchronously sends an email.
-    If SMTP_SERVER is not configured, logs to stdout as a fallback.
-    """
-    if not SMTP_SERVER:
-        logger.info(
-            f"[MOCK EMAIL] To: {to_email} | Subject: {subject} | Body: {body}")
-        return
-
-    try:
-        msg = EmailMessage()
-        msg.set_content(body)
-        msg['Subject'] = subject
-        msg['From'] = DEFAULT_FROM_EMAIL
-        msg['To'] = to_email
-
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
-
-        if SMTP_USERNAME and SMTP_PASSWORD:
-            server.login(SMTP_USERNAME, SMTP_PASSWORD)
-
-        server.send_message(msg)
-        server.quit()
-        logger.info(f"Successfully sent email to {to_email}")
-
-    except Exception as e:
-        logger.error(f"Failed to send email to {to_email}: {e}")
-
-
-def send_email_background(background_tasks: BackgroundTasks, to_email: str, subject: str, body: str):
-    """
-    Queue an email to be sent in the background.
-    """
-    if not to_email:
-        return
-
-    background_tasks.add_task(send_email_sync, to_email, subject, body)
 
 
 def send_push_sync(subscription_info: dict, payload: dict) -> bool:

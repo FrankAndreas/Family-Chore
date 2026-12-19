@@ -139,10 +139,6 @@ Every commit must pass:
 | `VAPID_PRIVATE_KEY` | Web Push signing key (PEM path) | ✅ Key pair |
 | `VAPID_PUBLIC_KEY` | Web Push application server key | ✅ With private |
 | `VAPID_CLAIMS_EMAIL` | Push notification sender identity | Defaults to `mailto:admin@example.com` |
-| `SMTP_SERVER` | Email relay host | ❌ Falls back to stdout logging |
-| `SMTP_PORT` | Email relay port | Defaults to `587` |
-| `SMTP_USERNAME` | Email auth username | ❌ Optional |
-| `SMTP_PASSWORD` | Email auth password | ❌ Optional |
 | `CORS_ORIGINS` | Comma-separated allowed origins | Defaults to localhost dev servers |
 | `DATABASE_URL` | SQLAlchemy connection string | Defaults to `sqlite:///./chorespec_mvp.db` |
 

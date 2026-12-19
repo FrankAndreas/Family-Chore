@@ -1,7 +1,5 @@
 from backend import crud, models, schemas
 from backend.services import notifications, scheduler
-from backend.notifications_service import send_email_background
-from fastapi import BackgroundTasks
 
 
 def test_create_notification(db_session, admin_user):
@@ -128,14 +126,3 @@ def test_pending_daily_users_need_no_email(db_session, seeded_db):
 def test_pending_daily_users_skip_notifications_off(db_session, seeded_db):
     _child_with_pending_daily_task(db_session, notifications_enabled=False)
     assert notifications.get_users_with_pending_daily_tasks(db_session) == []
-
-
-def test_send_email_background():
-    # Test the BackgroundTasks wrapper queues the function correctly
-    bg_tasks = BackgroundTasks()
-    send_email_background(bg_tasks, "test@example.com", "Subject", "Body")
-
-    assert len(bg_tasks.tasks) == 1
-    task_queued = bg_tasks.tasks[0]
-    assert task_queued.func.__name__ == "send_email_sync"
-    assert task_queued.args == ("test@example.com", "Subject", "Body")

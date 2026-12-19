@@ -9,13 +9,6 @@ class Settings(BaseSettings):
     # Set to True only when serving over HTTPS. Defaults to False so the app
     # works on plain HTTP deployments (e.g. home NAS behind a local reverse proxy).
 
-    # SMTP Settings
-    SMTP_SERVER: str = ""
-    SMTP_PORT: int = 587
-    SMTP_USERNAME: str = ""
-    SMTP_PASSWORD: str = ""
-    DEFAULT_FROM_EMAIL: str = "chorespec@example.com"
-
     # VAPID Settings
     VAPID_CLAIMS_EMAIL: str = "mailto:admin@example.com"
     VAPID_PRIVATE_KEY: str = ""
