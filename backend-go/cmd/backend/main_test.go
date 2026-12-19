@@ -1,0 +1,186 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/frankandreas/family-chore/backend-go/internal/db"
+)
+
+// env points DATABASE_URL at a new database in a temporary folder and returns the file's path.
+func env(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "data", "chorespec.db")
+	t.Setenv("DATABASE_URL", "sqlite:///"+path)
+	d, err := db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Conn.Exec(`INSERT INTO roles (name, multiplier_value) VALUES ('Mark', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	return path
+}
+
+func marks(t *testing.T, path string) int {
+	t.Helper()
+	d, err := db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var n int
+	if err := d.Conn.QueryRow("SELECT count(*) FROM roles WHERE name = 'Mark'").Scan(&n); err != nil && err != sql.ErrNoRows {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestBackupAndRestoreCommands(t *testing.T) {
+	path := env(t)
+	copyPath := filepath.Join(t.TempDir(), "copy.db")
+	if err := run([]string{"backup", copyPath}, os.Stdout); err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Conn.Exec("DELETE FROM roles"); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	if marks(t, path) != 0 {
+		t.Fatal("setup: the role is still there")
+	}
+	if err := restoreCmd([]string{copyPath}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if marks(t, path) != 1 {
+		t.Error("the restore did not bring the role back")
+	}
+}
+
+func TestBackupToStdoutAndRestoreFromStdin(t *testing.T) {
+	path := env(t)
+	var buf bytes.Buffer
+	if err := run([]string{"backup", "-"}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := db.Open(path)
+	d.Conn.Exec("DELETE FROM roles")
+	d.Close()
+	if err := restoreCmd([]string{"-"}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	if marks(t, path) != 1 {
+		t.Error("the role did not come back")
+	}
+}
+
+func TestRestoreRefusesTheDatabaseItself(t *testing.T) {
+	path := env(t)
+	if err := restoreCmd([]string{path}, nil); err == nil || !strings.Contains(err.Error(), "itself") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestCommandsNeedAnArgument(t *testing.T) {
+	env(t)
+	for _, cmd := range []string{"backup", "restore"} {
+		if err := run([]string{cmd}, os.Stdout); err == nil || !strings.Contains(err.Error(), "usage") {
+			t.Errorf("%s without a path: %v", cmd, err)
+		}
+	}
+}
+
+func TestCommandsRefuseAnotherDatabase(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgresql://u:p@db/chore")
+	for _, args := range [][]string{{"backup", "-"}, {"restore", "-"}, {"serve"}} {
+		err := run(args, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "DATABASE_URL must be a SQLite URL") {
+			t.Errorf("%v: err = %v", args, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "p@db") {
+			t.Errorf("the error shows the URL: %v", err)
+		}
+	}
+}
+
+func TestGenerateKeysCommand(t *testing.T) {
+	var buf bytes.Buffer
+	if err := run([]string{"generate-keys"}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "VAPID_PRIVATE_KEY=") || !strings.HasPrefix(lines[1], "VAPID_PUBLIC_KEY=") {
+		t.Errorf("output = %q", buf.String())
+	}
+}
+
+func TestUnknownCommand(t *testing.T) {
+	if err := run([]string{"frobnicate"}, os.Stdout); err == nil || !strings.Contains(err.Error(), "frobnicate") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestServeAddr(t *testing.T) {
+	for args, want := range map[string]string{"": ":8000", "--port 9001": ":9001"} {
+		got, err := serveAddr(strings.Fields(args))
+		if err != nil || got != want {
+			t.Errorf("serveAddr(%q) = %q, %v; want %q", args, got, err, want)
+		}
+	}
+	for _, args := range []string{"--port 0", "--port 70000", "extra"} {
+		if _, err := serveAddr(strings.Fields(args)); err == nil {
+			t.Errorf("serveAddr(%q) accepted", args)
+		}
+	}
+}
+
+func TestHealthcheck(t *testing.T) {
+	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer ok.Close()
+	if err := healthcheck(ok.URL); err != nil {
+		t.Errorf("healthy server: %v", err)
+	}
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
+	defer bad.Close()
+	if err := healthcheck(bad.URL); err == nil {
+		t.Error("a 500 passed the healthcheck")
+	}
+}
+
+func TestServeUntilStopsGracefully(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- serveUntil(ctx, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("hi")) }), l, time.Second)
+	}()
+	if err := healthcheck("http://" + l.Addr().String()); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("serveUntil = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not stop")
+	}
+}

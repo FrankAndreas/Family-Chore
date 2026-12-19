@@ -36,6 +36,35 @@ jobs:
           export PYTHONPATH=$PWD
           pytest tests/ -v
 
+  # The Go backend (backend-go/): formatting, vet, tests with the race detector and the generated query code, in the
+  # dev image scripts/go-dev.sh builds locally, so CI and the laptop test in the same environment
+  test-backend-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: backend-go
+          file: backend-go/dev.Dockerfile
+          tags: family-chore-go-dev
+          load: true
+          cache-from: type=gha,scope=go-dev
+          cache-to: type=gha,mode=max,scope=go-dev
+      # As the runner's user, not root, who may read and write everything: some tests take rights away
+      - name: gofmt, vet and tests
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend-go \
+            -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
+            family-chore-go-dev sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...'
+      # The generated query code is committed: it must be what sqlc (the version the dev image pins) makes of the
+      # queries now
+      - name: sqlc diff
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend-go \
+            -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
+            family-chore-go-dev sqlc diff
+
   test-frontend:
     runs-on: ubuntu-latest
     steps:
@@ -117,7 +146,7 @@ jobs:
           retention-days: 7
 
   build-and-push:
-    needs: [test-backend, test-frontend, test-e2e]
+    needs: [test-backend, test-backend-go, test-frontend, test-e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -142,6 +171,16 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.LOWERCASE_REPO }}-backend
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Extract metadata (Backend, Go)
+        id: meta-backend-go
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.LOWERCASE_REPO }}-backend-go
           tags: |
             type=ref,event=branch
             type=ref,event=tag
@@ -214,6 +253,19 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The Go backend's image: the same names and tags as the Python one, under -backend-go (the NAS switches by the
+      # image line, and back)
+      - name: Build and push Backend (Go)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend-go
+          file: ./backend-go/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta-backend-go.outputs.tags }}
+          labels: ${{ steps.meta-backend-go.outputs.labels }}
+          cache-from: type=gha,scope=backend-go
+          cache-to: type=gha,mode=max,scope=backend-go
+
       - name: Build and push Frontend
         uses: docker/build-push-action@v7
         with:
@@ -227,7 +279,7 @@ jobs:
 
   # Merge Dependabot patch and minor updates once all jobs above pass; majors stay manual
   dependabot-automerge:
-    needs: [test-backend, test-frontend, test-e2e, build-and-push]
+    needs: [test-backend, test-backend-go, test-frontend, test-e2e, build-and-push]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
