@@ -1,35 +1,26 @@
-services:
-  db:
-    image: postgres:15-alpine
-    container_name: chorespec-postgres
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-chorespec}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+# The app: backend (with its SQLite database in ./data) and frontend.
+# Copy it to the app folder on the NAS as compose.yaml; see README_DOCKER.md.
+#
+# The backend runs as PUID:PGID from .env (default 999:999, the image's own
+# user). On a Synology, use a DSM user's IDs (see README_DOCKER.md). Unlike images
+# that switch users at startup, it never runs as root: compose starts it as this user.
+# The ./data, ./uploads and ./backups folders must exist and belong to that user
+# before the first start.
 
+services:
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    # Use image from GitHub Container Registry
-
     image: ghcr.io/frankandreas/family-chore-backend:latest
     container_name: chorespec-backend
+    user: "${PUID:-999}:${PGID:-999}"
     volumes:
-      - chores_data:/app/data
-      - chores_uploads:/app/uploads
-      - chores_backups:/app/backups
-    depends_on:
-      - db
+      - ./data:/app/data          # SQLite database
+      - ./uploads:/app/uploads    # task photos
+      - ./backups:/app/backups    # the app's own nightly backups
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-chorespec}
-      # Legacy SQLite fallback: - DATABASE_URL=sqlite:///./data/chorespec.db
-      # --- Settings from .env (see .env.example and README_DOCKER.md) ---
+      - DATABASE_URL=sqlite:///./data/chorespec.db
       # Keys left empty are auto-generated inside the container and are lost
       # whenever it is recreated (e.g. on every update), so set them in .env.
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
@@ -41,7 +32,6 @@ services:
       - HUB_URL=${HUB_URL:-}
       - HUB_PUBLIC_URL=${HUB_PUBLIC_URL:-}
       - HUB_APP_KEY=${HUB_APP_KEY:-chores}
-      - CORS_ORIGINS=${CORS_ORIGINS:-}
       - SMTP_SERVER=${SMTP_SERVER:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USERNAME=${SMTP_USERNAME:-}
@@ -58,8 +48,6 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    # Use image from GitHub Container Registry
-
     image: ghcr.io/frankandreas/family-chore-frontend:latest
     container_name: chorespec-frontend
     ports:
@@ -67,9 +55,3 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-
-volumes:
-  postgres_data:
-  chores_data:
-  chores_uploads:
-  chores_backups:

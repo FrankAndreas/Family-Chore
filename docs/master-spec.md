@@ -106,7 +106,7 @@ ChoreSpec is a family-oriented chore gamification system. It transforms househol
 ## 3. Technical Implementation
 
 ### 3.1 Backend (FastAPI + SQLAlchemy)
-- **Database**: PostgreSQL (Production) / SQLite (Local MVP Legacy). The system must effortlessly switch between the two database engines based on the `DATABASE_URL` environment variable configuration. It utilizes Alembic for schema migrations and SQLAlchemy ORM for database-agnostic queries where possible.
+- **Database**: SQLite only, one file (`DATABASE_URL=sqlite:///…`); the backend refuses any other `DATABASE_URL`. It utilizes Alembic for schema migrations and SQLAlchemy ORM.
 - **Real-time Engine**: 
   - **SSE (Server-Sent Events)**: Broadcasters for `task_created`, `task_deleted`, and `task_completed` events.
   - **Background Scheduler**: `APScheduler` performs a "Daily Reset" at 00:00 every night.
@@ -280,12 +280,11 @@ ChoreSpec is a family-oriented chore gamification system. It transforms househol
 - **Then** the backend verifies the user's authentication
 - **And** serves the file successfully with a 200 OK status.
 
-### 4.9 BDD Scenarios (Infrastructure: PostgreSQL Migration)
-**Scenario: System boot with PostgreSQL via configuration**
+### 4.9 BDD Scenarios (Infrastructure: Database)
+**Scenario: Another database is refused**
 - **Given** the backend environment is configured
-- **When** the `DATABASE_URL` is set to a PostgreSQL connection string (e.g., `postgresql://...`)
-- **Then** SQLAlchemy connects to the PostgreSQL instance
-- **And** Alembic migrations automatically apply the latest schema without SQLite-specific syntax errors.
+- **When** the `DATABASE_URL` is not a SQLite URL (e.g., `postgresql://...`)
+- **Then** the backend does not start, and says that `DATABASE_URL` must be a SQLite URL.
 
 **Scenario: System boot with SQLite via configuration**
 - **Given** the backend environment is configured

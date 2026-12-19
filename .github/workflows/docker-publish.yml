@@ -162,9 +162,10 @@ jobs:
 
       - name: Build and Smoke Test
         run: |
-          # docker-compose.yml has no default DB credentials; use throwaway ones for this run
-          export POSTGRES_USER=ci_smoke
-          export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          # The backend runs as PUID:PGID and keeps its SQLite database in ./data: run it as
+          # the runner's user, which owns the folders it needs
+          mkdir -p data uploads backups
+          export PUID="$(id -u)" PGID="$(id -g)"
 
           # 1. Start services using docker compose
           docker compose up -d --build
