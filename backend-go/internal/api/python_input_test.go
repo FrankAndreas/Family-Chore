@@ -5,6 +5,8 @@ package api_test
 
 import (
 	"fmt"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/apitest"
@@ -53,7 +55,7 @@ func TestEmailsAsEmailValidatorHasThem(t *testing.T) {
 	url := fmt.Sprintf("/users/%d", kim)
 	for _, bad := range []string{
 		"kim@localhost", "kim@family.local", "kim@x.test", "kim@sub.localhost", "kim@host.invalid", "kim@x.onion",
-		"kim@1.0.0.127.in-addr.arpa", "kim@@x.ch", "", "kim", `"kim k"@example.ch`,
+		"kim@1.0.0.127.in-addr.arpa", "kim@@x.ch", "", "kim", "kim@exa_mple.com", "kim@1.2.3.4", "kim@[1.2.3.4]", "kim@-x.com", "kim@x-.com", "kim@x.123", "kim@x..com", `"kim k"@example.ch`,
 	} {
 		r := a.Do("PUT", url, map[string]any{"email": bad})
 		wantStatus(t, r, 422)
@@ -82,5 +84,18 @@ func TestAnAcceptHeaderStillGetsJSON(t *testing.T) {
 		if got := r.Header.Get("Content-Type"); got != "application/json" {
 			t.Errorf("Accept %q: Content-Type = %q", accept, got)
 		}
+	}
+}
+
+func TestAKeyInAnotherCaseIsIgnoredWithoutAContentType(t *testing.T) {
+	// Huma decodes a body without a Content-Type as JSON, and so did FastAPI
+	s := apitest.New(t)
+	kim := s.AddPerson("Kim", "Child")
+	req := httptest.NewRequest("PUT", fmt.Sprintf("/users/%d", kim),
+		strings.NewReader(fmt.Sprintf(`{"Role_Id": %d, "EMAIL": "x@example.ch"}`, roleID(t, s, "Teenager"))))
+	req.Header.Set("Authorization", bearer(admin)["Authorization"])
+	wantStatus(t, s.Serve(req), 200)
+	if got := row(t, s, "Kim"); got.RoleName != "Child" || got.Email != nil {
+		t.Fatalf("Kim = %+v", got)
 	}
 }

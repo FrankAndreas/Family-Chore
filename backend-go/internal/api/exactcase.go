@@ -16,7 +16,9 @@ import (
 func exactCase(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		op := ctx.Operation()
-		if op == nil || op.RequestBody == nil || !strings.Contains(strings.ToLower(ctx.Header("Content-Type")), "json") {
+		// Huma decodes a body as JSON when it has no Content-Type, too (and FastAPI did)
+		kind := strings.ToLower(ctx.Header("Content-Type"))
+		if op == nil || op.RequestBody == nil || (kind != "" && !strings.Contains(kind, "json")) {
 			next(ctx)
 			return
 		}
