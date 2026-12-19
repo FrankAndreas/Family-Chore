@@ -136,6 +136,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
   person's task instances keep their points but lose the link. Python meant the same but failed with 500 for anyone
   who had ever earned points.
 - The penalty push after `POST /users/{id}/penalize` is sent in the background, after the answer.
+- An e-mail address typed with a punycode domain (`xn--…`) is stored as typed; Python stored its Unicode form. Both
+  reach the same mailbox.
 
 ## Left to the builder
 
