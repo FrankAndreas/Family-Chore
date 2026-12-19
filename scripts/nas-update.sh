@@ -2,7 +2,7 @@
 # Nightly auto-update for a ChoreSpec Docker deployment (e.g. on a Synology NAS).
 #
 # Pulls the app images (backend, frontend) and, only if a newer image was
-# published, backs up the database (Postgres or SQLite), recreates the app
+# published, backs up the SQLite database, recreates the app
 # containers and waits until the backend is healthy. Without a new image it
 # only checks that the backend is healthy. The database container
 # and the compose/.env configuration are never changed by this script.
@@ -160,11 +160,8 @@ fi
 log "Updating:${changed:- (forced)}"
 
 # Back up the database first: the backend runs migrations when it starts.
-# Writes the backup to stdout; Postgres via pg_dump, SQLite via its online-backup API
+# Writes the backup to stdout, via SQLite's online-backup API
 # (a consistent copy even while the backend is writing).
-backup_postgres() {
-    compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"'
-}
 # Through the running backend, or a one-off backend container if it is stopped
 backup_sqlite() {
     local runner=(exec -T backend)
@@ -197,19 +194,11 @@ case "$database_url" in
         backup="$BACKUP_DIR/chorespec-$stamp.sqlite.gz"
         backup_sqlite | gzip > "$PARTIAL" && gzip -t "$PARTIAL" \
             && [ "$(gzip -dc "$PARTIAL" | head -c 15)" = "SQLite format 3" ] && mv "$PARTIAL" "$backup" ;;
-    postgres*)
-        if [ -n "$(running_container_of db)" ]; then
-            backup="$BACKUP_DIR/chorespec-$stamp.sql.gz"
-            backup_postgres | gzip > "$PARTIAL" && gzip -t "$PARTIAL" \
-                && [ "$(gzip -dc "$PARTIAL" | head -c 1 | wc -c)" -eq 1 ] && mv "$PARTIAL" "$backup"
-        else
-            backup=""
-        fi ;;
     *) backup="" ;;
 esac
 backup_ok=$?
 if [ -z "$backup" ]; then
-    log "No database to back up yet (no backend container, or the db container is not running)"
+    log "No database to back up yet (no backend container)"
 elif [ "$backup_ok" -eq 0 ]; then
     log "Database backup: $backup"
     # Delete a backup only if it is beyond the newest $BACKUP_KEEP and older than $BACKUP_MIN_DAYS days
