@@ -119,6 +119,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 ## Deliberate differences (expected; the proof against Python adds to this list)
 
 - Start refused on an unknown schema version or a broken `default_timezone`.
+- Settings come from the environment only: no `.env` file in the working directory is read (the image has none;
+  compose passes the variables), and the names are case-sensitive.
 - No generated push keys; without keys, or with a key Go can't read, push is off (and shown so).
 - Strict JSON types (no `"5"` for 5, no `1` for true) — after checking the frontend never sends such values.
 - Odd bodies give 422 where Python gave 500/400; 422 texts differ (status and `detail` codes the same).
