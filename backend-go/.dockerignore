@@ -1,0 +1,7 @@
+Dockerfile
+dev.Dockerfile
+.dockerignore
+**/*.db
+**/.env
+**/*.pem
+**/*.log
