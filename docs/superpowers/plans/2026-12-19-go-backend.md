@@ -29,7 +29,7 @@
 
 1. A database the Python backend wrote, opened by Go and written to, then opened by Python again (and the other way round) — the contract check with data swap in Task 7 must cover every table the API writes.
 2. A child uploading an iPhone HEIC photo over a slow phone connection while a parent opens the review queue — the upload must not hold the one SQLite connection while libvips works (Task 4 test with a concurrent request).
-3. The midnight job on a day with a DST change in Europe/Berlin (last Sunday of March/October) runs exactly once — Task 6 test for the next-run computation across both DST days.
+3. The 00:00, 02:00 and 07:00 jobs on a day with a DST change in Europe/Berlin (last Sunday of March/October) each run exactly once — Task 6 test for the next-run computation across both DST days.
 4. A `/events` stream whose browser vanished without closing — broadcasts to the others must not block (Task 6 test with a subscriber that never reads).
 5. A NAS `.env` whose `VAPID_PRIVATE_KEY` is a PEM file path from Python's old generated keys — Go starts, push off, Settings shows it (Task 6 test).
 
@@ -103,7 +103,7 @@
 ### Task 6: Notifications, push, live events, scheduled jobs, Settings page
 
 **Python reference:** `backend/routers/notifications.py`, `backend/services/notifications.py`, `backend/notifications_service.py`, `backend/events.py`, `backend/main.py` (`/events`, the two jobs, `/backups/run`), `frontend/src/pages/SettingsPage.tsx`, `frontend/src/context/NotificationContext.tsx` (push subscribe).
-**Tests to port:** `tests/test_notifications.py`; new: `TestVapidKeyEmptyWithoutKeys`, `TestVapidKeyEmptyForPEMPath` (Review Focus 5), `TestPushDeletesGoneSubscription` (410), `TestEventsConnectedThenPing` (fake clock), `TestSlowSubscriberDoesNotBlock` (Review Focus 4), `TestNextRunAcrossDST` (Review Focus 3: 2027-03-28 and 2027-10-31, Europe/Berlin, 00:00 and 02:00 each once), `TestMidnightJobPushesPendingDaily`, `TestBackupsRunAdminOnly`; frontend: `SettingsPage` test — with `public_key: ""` the push button is disabled and the "not set up" line shows (en + de strings).
+**Tests to port:** `tests/test_notifications.py`; new: `TestVapidKeyEmptyWithoutKeys`, `TestVapidKeyEmptyForPEMPath` (Review Focus 5), `TestPushDeletesGoneSubscription` (410), `TestEventsConnectedThenPing` (fake clock), `TestSlowSubscriberDoesNotBlock` (Review Focus 4), `TestNextRunAcrossDST` (Review Focus 3: 2027-03-28 and 2027-10-31, Europe/Berlin, 00:00, 02:00 and 07:00 each once), `TestMidnightJobCreatesTasksWithoutPush`, `TestReminderAt0700PushesStillPending` (a task completed before 07:00 gets no reminder), `TestBackupsRunAdminOnly`; frontend: `SettingsPage` test — with `public_key: ""` the push button is disabled and the "not set up" line shows (en + de strings).
 
 **Files:** `internal/notifications`, `internal/push` (webpush-go, `Sender` interface, key parsing: base64url raw only), `internal/events` (`Broker`, non-blocking fan-out with a buffer per subscriber, drop + close on full), `internal/jobs` (next-run loop in the `default_timezone`), wire Task 3's hooks; `frontend/src/pages/SettingsPage.tsx`, `frontend/src/locales/en.json`, `de.json`, a test beside the page.
 
