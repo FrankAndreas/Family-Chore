@@ -17,6 +17,7 @@ import (
 	"github.com/frankandreas/family-hub/go/hub/fakehub"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
+	"github.com/frankandreas/family-chore/backend-go/internal/auth"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
@@ -25,8 +26,8 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
 )
 
-// Admin is the parent every test starts with in the fake hub.
-const Admin = "Admin"
+// Admin is the parent every test starts with in the fake hub (Python's conftest calls the same person TestAdmin).
+const Admin = "TestAdmin"
 
 // Today is the day the test clock stands at (noon UTC), unless a test moves it.
 var Today = time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
@@ -43,6 +44,8 @@ type Server struct {
 	Fake *fakehub.Hub
 	// Client is the app's hub client, as the fake hub's transport serves it.
 	Client *hub.Client
+	// Auth resolves the logins; Auth.People is the people kept from the hub.
+	Auth *auth.Auth
 	// Clock is the app's time, fixed at Today.
 	Clock *clock.Fixed
 	// Settings the handler was built with.
@@ -83,11 +86,18 @@ func New(t *testing.T, opts ...Option) *Server {
 			HubAppKey: "chores",
 		},
 	}
-	s.Fake = fakehub.New(client)
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s.Auth = auth.New(conn, client, quiet)
+	// A change in the fake hub makes the next request ask for the people again
+	s.Fake = fakehub.New(client, s.Auth.People.Forget)
 	s.Fake.Add(Admin, "PARENT")
-	t.Cleanup(func() { client.Forget(nil) })
+	t.Cleanup(func() {
+		client.Forget(nil)
+		s.Auth.People.Forget()
+		s.Auth.Forget()
+	})
 
-	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock}
+	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock, Auth: s.Auth}
 	for _, opt := range opts {
 		opt(&deps)
 	}
@@ -131,6 +141,42 @@ func (r *Response) List() []map[string]any {
 // Detail is the body's "detail".
 func (r *Response) Detail() any { return r.JSON()["detail"] }
 
+var (
+	// CSRF is what a change made with the hub's cookie must carry (auth.CSRFValue).
+	CSRF = Headers{auth.CSRFHeader: auth.CSRFValue}
+	// OutsideIP marks a request as coming through the Cloudflare tunnel.
+	OutsideIP = Headers{auth.TunnelHeader: "203.0.113.7"}
+)
+
+// With is a copy of h with more headers added (later ones win).
+func (h Headers) With(more ...Headers) Headers {
+	out := Headers{}
+	for _, part := range append([]Headers{h}, more...) {
+		for k, v := range part {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// Bearer logs in with a hub token as Authorization: Bearer.
+func Bearer(token string) Headers { return Headers{"Authorization": "Bearer " + token} }
+
+// Cookie logs in with the person's hub_session cookie, as the browser does at home; csrf adds the header a change
+// needs.
+func Cookie(name string, csrf bool) Headers {
+	h := Headers{"Cookie": auth.CookieName + "=" + fakehub.Token(name)}
+	if csrf {
+		return h.With(CSRF)
+	}
+	return h
+}
+
+// Outside is a request through the Cloudflare tunnel, logged in with Cloudflare Access's token for name.
+func Outside(name string, extra ...Headers) Headers {
+	return OutsideIP.With(append([]Headers{{auth.CloudflareHeader: fakehub.CloudflareToken(name)}}, extra...)...)
+}
+
 // Do sends a request without a login; body (unless nil) goes as JSON.
 func (s *Server) Do(method, path string, body any, headers ...Headers) *Response {
 	s.t.Helper()
@@ -172,6 +218,32 @@ func (s *Server) As(person string) *Actor { return &Actor{s: s, Name: person} }
 
 // Headers are the person's login headers.
 func (a *Actor) Headers() Headers { return Headers{"Authorization": "Bearer " + fakehub.Token(a.Name)} }
+
+// AddPerson adds a family member to the fake hub with access (a CHILD, or a PARENT for the role Admin), has the app
+// take over the hub's people, and gives the person the game role named (as a parent picks it here). It returns their
+// id. The tests' stand-in for Python's add_person(): a row with a name and a role.
+func (s *Server) AddPerson(name, role string, opts ...fakehub.Option) int64 {
+	s.t.Helper()
+	hubRole := "CHILD"
+	if role == "Admin" {
+		hubRole = "PARENT"
+	}
+	s.Fake.Add(name, hubRole, opts...)
+	if r := s.As(Admin).Get("/users/admin"); r.Status != http.StatusOK {
+		s.t.Fatalf("the people refresh: %d %s", r.Status, r.Body)
+	}
+	var id int64
+	if err := s.DB.Conn.QueryRow("SELECT id FROM users WHERE nickname = ?", name).Scan(&id); err != nil {
+		s.t.Fatal(err)
+	}
+	if role != "" && role != "Admin" {
+		if _, err := s.DB.Conn.Exec(
+			"UPDATE users SET role_id = (SELECT id FROM roles WHERE name = ?) WHERE id = ?", role, id); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	return id
+}
 
 // Do sends a request as the person.
 func (a *Actor) Do(method, path string, body any) *Response {

@@ -7,7 +7,17 @@ package q
 
 import (
 	"context"
+	"database/sql"
 )
+
+const clearTasksRole = `-- name: ClearTasksRole :exec
+UPDATE tasks SET assigned_role_id = NULL WHERE assigned_role_id = ?
+`
+
+func (q *Queries) ClearTasksRole(ctx context.Context, assignedRoleID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, clearTasksRole, assignedRoleID)
+	return err
+}
 
 const createRole = `-- name: CreateRole :exec
 INSERT INTO roles (name, multiplier_value) VALUES (?, ?)
@@ -23,6 +33,26 @@ func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) error {
 	return err
 }
 
+const deleteRole = `-- name: DeleteRole :exec
+DELETE FROM roles WHERE id = ?
+`
+
+func (q *Queries) DeleteRole(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteRole, id)
+	return err
+}
+
+const getRole = `-- name: GetRole :one
+SELECT id, name, multiplier_value FROM roles WHERE id = ?
+`
+
+func (q *Queries) GetRole(ctx context.Context, id int64) (Role, error) {
+	row := q.db.QueryRowContext(ctx, getRole, id)
+	var i Role
+	err := row.Scan(&i.ID, &i.Name, &i.MultiplierValue)
+	return i, err
+}
+
 const getRoleByName = `-- name: GetRoleByName :one
 SELECT id, name, multiplier_value FROM roles WHERE name = ? LIMIT 1
 `
@@ -32,4 +62,168 @@ func (q *Queries) GetRoleByName(ctx context.Context, name string) (Role, error) 
 	var i Role
 	err := row.Scan(&i.ID, &i.Name, &i.MultiplierValue)
 	return i, err
+}
+
+const insertRole = `-- name: InsertRole :one
+INSERT INTO roles (name, multiplier_value) VALUES (?, ?) RETURNING id, name, multiplier_value
+`
+
+type InsertRoleParams struct {
+	Name            string
+	MultiplierValue float64
+}
+
+func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) (Role, error) {
+	row := q.db.QueryRowContext(ctx, insertRole, arg.Name, arg.MultiplierValue)
+	var i Role
+	err := row.Scan(&i.ID, &i.Name, &i.MultiplierValue)
+	return i, err
+}
+
+const listAllRoles = `-- name: ListAllRoles :many
+SELECT id, name, multiplier_value FROM roles ORDER BY id
+`
+
+func (q *Queries) ListAllRoles(ctx context.Context) ([]Role, error) {
+	rows, err := q.db.QueryContext(ctx, listAllRoles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(&i.ID, &i.Name, &i.MultiplierValue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoles = `-- name: ListRoles :many
+SELECT id, name, multiplier_value FROM roles ORDER BY id LIMIT ? OFFSET ?
+`
+
+type ListRolesParams struct {
+	Limit  int64
+	Offset int64
+}
+
+func (q *Queries) ListRoles(ctx context.Context, arg ListRolesParams) ([]Role, error) {
+	rows, err := q.db.QueryContext(ctx, listRoles, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Role
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(&i.ID, &i.Name, &i.MultiplierValue); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reassignUsers = `-- name: ReassignUsers :exec
+UPDATE users SET role_id = ? WHERE role_id = ?
+`
+
+type ReassignUsersParams struct {
+	RoleID   int64
+	RoleID_2 int64
+}
+
+func (q *Queries) ReassignUsers(ctx context.Context, arg ReassignUsersParams) error {
+	_, err := q.db.ExecContext(ctx, reassignUsers, arg.RoleID, arg.RoleID_2)
+	return err
+}
+
+const tasksOfRole = `-- name: TasksOfRole :many
+SELECT id FROM tasks WHERE assigned_role_id = ? ORDER BY id
+`
+
+func (q *Queries) TasksOfRole(ctx context.Context, assignedRoleID sql.NullInt64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, tasksOfRole, assignedRoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateRoleMultiplier = `-- name: UpdateRoleMultiplier :one
+UPDATE roles SET multiplier_value = ? WHERE id = ? RETURNING id, name, multiplier_value
+`
+
+type UpdateRoleMultiplierParams struct {
+	MultiplierValue float64
+	ID              int64
+}
+
+func (q *Queries) UpdateRoleMultiplier(ctx context.Context, arg UpdateRoleMultiplierParams) (Role, error) {
+	row := q.db.QueryRowContext(ctx, updateRoleMultiplier, arg.MultiplierValue, arg.ID)
+	var i Role
+	err := row.Scan(&i.ID, &i.Name, &i.MultiplierValue)
+	return i, err
+}
+
+const usersOfRole = `-- name: UsersOfRole :many
+SELECT id, nickname FROM users WHERE role_id = ? ORDER BY id
+`
+
+type UsersOfRoleRow struct {
+	ID       int64
+	Nickname string
+}
+
+func (q *Queries) UsersOfRole(ctx context.Context, roleID int64) ([]UsersOfRoleRow, error) {
+	rows, err := q.db.QueryContext(ctx, usersOfRole, roleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsersOfRoleRow
+	for rows.Next() {
+		var i UsersOfRoleRow
+		if err := rows.Scan(&i.ID, &i.Nickname); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
