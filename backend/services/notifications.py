@@ -11,7 +11,7 @@ def get_users_with_pending_daily_tasks(db: Session) -> List[models.User]:
     """Find all users who have opted-in to notifications and have pending daily tasks today."""
     start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # Query users with email and notifications enabled who have pending tasks today
+    # Active people with notifications on who have pending daily tasks today
     # Join User -> TaskInstance -> Task explicitly
     users = db.query(models.User).join(
         models.TaskInstance, models.TaskInstance.user_id == models.User.id
@@ -20,7 +20,6 @@ def get_users_with_pending_daily_tasks(db: Session) -> List[models.User]:
     ).filter(
         models.User.is_active.is_(True),
         models.User.notifications_enabled.is_(True),
-        models.User.email.isnot(None),
         models.TaskInstance.status == "PENDING",
         models.TaskInstance.due_time >= start_of_day,
         models.Task.schedule_type == "daily"
@@ -31,12 +30,11 @@ def get_users_with_pending_daily_tasks(db: Session) -> List[models.User]:
 
 def get_notifiable_admins(db: Session) -> List[models.User]:
     """Find all admin users who have opted-in to notifications."""
-    # Find all users with "Admin" role, email, and notifications enabled
+    # Active Admins with notifications on
     users = db.query(models.User).join(models.Role).filter(
         models.Role.name == "Admin",
         models.User.is_active.is_(True),
         models.User.notifications_enabled.is_(True),
-        models.User.email.isnot(None)
     ).all()
 
     return users

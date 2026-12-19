@@ -1,5 +1,5 @@
-from backend import crud, schemas
-from backend.services import notifications
+from backend import crud, models, schemas
+from backend.services import notifications, scheduler
 from backend.notifications_service import send_email_background
 from fastapi import BackgroundTasks
 
@@ -95,18 +95,39 @@ def test_mark_all_read_api(client, admin_user, db_session):
     assert len(unreads) == 0
 
 
-def test_get_notifiable_admins(db_session, admin_user):
-    # Admin starts without email
+def test_notifiable_admins_need_no_email(db_session, admin_user):
+    crud.update_user(db_session, admin_user.id, schemas.UserUpdate(notifications_enabled=True))
     assert admin_user.email is None
     admins = notifications.get_notifiable_admins(db_session)
-    assert len(admins) == 0
+    assert [a.id for a in admins] == [admin_user.id]
 
-    # Add email and enable notifications
-    crud.update_user(db_session, admin_user.id, schemas.UserUpdate(
-        email="admin@example.com", notifications_enabled=True))
-    admins = notifications.get_notifiable_admins(db_session)
-    assert len(admins) == 1
-    assert admins[0].email == "admin@example.com"
+
+def test_notifiable_admins_skip_notifications_off(db_session, admin_user):
+    crud.update_user(db_session, admin_user.id, schemas.UserUpdate(notifications_enabled=False))
+    assert notifications.get_notifiable_admins(db_session) == []
+
+
+def _child_with_pending_daily_task(db_session, notifications_enabled):
+    role = db_session.query(models.Role).filter(models.Role.name == "Child").first()
+    child = models.User(nickname="Kid", role_id=role.id, notifications_enabled=notifications_enabled)
+    db_session.add(child)
+    db_session.add(models.Task(name="Beds", description="Make the bed", base_points=5,
+                               schedule_type="daily", default_due_time="23:59", assigned_role_id=role.id))
+    db_session.commit()
+    assert scheduler.generate_daily_instances(db_session) == 1
+    return child
+
+
+def test_pending_daily_users_need_no_email(db_session, seeded_db):
+    child = _child_with_pending_daily_task(db_session, notifications_enabled=True)
+    assert child.email is None
+    users = notifications.get_users_with_pending_daily_tasks(db_session)
+    assert [u.id for u in users] == [child.id]
+
+
+def test_pending_daily_users_skip_notifications_off(db_session, seeded_db):
+    _child_with_pending_daily_task(db_session, notifications_enabled=False)
+    assert notifications.get_users_with_pending_daily_tasks(db_session) == []
 
 
 def test_send_email_background():
