@@ -60,7 +60,6 @@ def scheduled_daily_reset():
                     )
                 except Exception as push_err:
                     logger.error(f"Midnight scheduler: Failed to send push to {user.nickname}: {push_err}")
-
         else:
             logger.info("Midnight scheduler: No new instances needed")
     except Exception as e:

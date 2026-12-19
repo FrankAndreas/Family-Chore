@@ -305,7 +305,7 @@
         "notificationsDesc": "Configure how you receive updates and reminders.",
         "emailAddress": "Email Address",
         "enterEmail": "Enter your email",
-        "enableEmailNotifications": "Enable Email Notifications",
+        "enableNotifications": "Enable notifications",
         "emailNotificationsDesc": "Receive daily reminders and approval requests.",
         "pushNotifications": "Push Notifications",
         "pushNotificationsEnabled": "Notifications are enabled for this device.",

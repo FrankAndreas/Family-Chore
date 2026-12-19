@@ -305,7 +305,7 @@
         "notificationsDesc": "Konfigurieren Sie, wie Sie Updates und Erinnerungen erhalten.",
         "emailAddress": "E-Mail Adresse",
         "enterEmail": "E-Mail eingeben",
-        "enableEmailNotifications": "E-Mail-Benachrichtigungen aktivieren",
+        "enableNotifications": "Benachrichtigungen aktivieren",
         "emailNotificationsDesc": "Erhalten Sie tägliche Erinnerungen und Genehmigungsanfragen.",
         "pushNotifications": "Push-Benachrichtigungen",
         "pushNotificationsEnabled": "Benachrichtigungen sind für dieses Gerät aktiviert.",
