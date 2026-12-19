@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -46,7 +47,7 @@ type Deps struct {
 type UserUpdate struct {
 	Nickname             *string `json:"nickname,omitempty"`
 	RoleID               *int64  `json:"role_id,omitempty"`
-	Email                *string `json:"email,omitempty" nullable:"true" format:"email"`
+	Email                *string `json:"email,omitempty" nullable:"true"`
 	NotificationsEnabled *bool   `json:"notifications_enabled,omitempty"`
 
 	emailSet bool
@@ -236,32 +237,54 @@ func (d Deps) askTheHub(ctx context.Context) error {
 	}
 }
 
-// emailOf is the address pydantic's EmailStr keeps: the address part, its domain in lower case.
-func emailOf(raw string) (string, bool) {
+// specialUse are the names email-validator refuses as the part after the @ (its SPECIAL_USE_DOMAIN_NAMES, version 2.x),
+// themselves and everything below them.
+var specialUse = []string{"arpa", "invalid", "local", "localhost", "onion", "test"}
+
+// localPart is what email-validator takes before the @ (no quoted form): letters, digits and these signs.
+var localPart = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+$")
+
+// emailOf is the address pydantic's EmailStr keeps (email-validator without the deliverability check): the address
+// part, its domain in lower case; a domain needs a period and may not be a special-use name; no quoted local part.
+// The error is the text of its 422.
+func emailOf(raw string) (string, error) {
 	addr, err := mail.ParseAddress(raw)
 	if err != nil {
-		return "", false
+		return "", errors.New("value is not a valid email address: " + err.Error())
 	}
 	local, domain, found := strings.Cut(addr.Address, "@")
-	if !found {
-		return "", false
+	if !found || strings.Contains(domain, "@") {
+		return "", errors.New("value is not a valid email address: The part after the @-sign contains invalid characters: '@'.")
 	}
-	return local + "@" + strings.ToLower(domain), true
+	if !localPart.MatchString(local) || strings.Contains(local, "..") {
+		return "", errors.New("value is not a valid email address: The email address contains invalid characters before the @-sign.")
+	}
+	domain = strings.ToLower(domain)
+	if !strings.Contains(domain, ".") {
+		return "", errors.New("value is not a valid email address: The part after the @-sign is not valid. It should have a period.")
+	}
+	for _, name := range specialUse {
+		if domain == name || strings.HasSuffix(domain, "."+name) {
+			return "", errors.New("value is not a valid email address: The part after the @-sign is a special-use or reserved name that cannot be used with email.")
+		}
+	}
+	return local + "@" + domain, nil
 }
 
 func (d Deps) update(ctx context.Context, userID int64, body UserUpdate) (*struct{ Body schemas.User }, error) {
 	current := auth.Who(ctx)
+	// The body is validated before the handler's own refusals (FastAPI)
+	var email sql.NullString
+	if body.emailSet && body.Email != nil {
+		address, err := emailOf(*body.Email)
+		if err != nil {
+			return nil, apierr.Invalid(err.Error(), "body", "email")
+		}
+		email = sql.NullString{String: address, Valid: true}
+	}
 	// Only an Admin or the person themselves can update their profile
 	if current.User.ID != userID && !current.Admin {
 		return nil, apierr.New(http.StatusForbidden, "Not authorized", nil)
-	}
-	var email sql.NullString
-	if body.emailSet && body.Email != nil {
-		address, ok := emailOf(*body.Email)
-		if !ok {
-			return nil, apierr.Invalid("value is not a valid email address", "body", "email")
-		}
-		email = sql.NullString{String: address, Valid: true}
 	}
 	var out schemas.User
 	err := d.DB.Tx(ctx, func(tx *db.Queries) error {

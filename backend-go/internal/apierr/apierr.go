@@ -6,6 +6,7 @@ package apierr
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -37,6 +38,25 @@ func (e *Error) Error() string {
 
 func (e *Error) GetStatus() int          { return e.Status }
 func (e *Error) GetHeaders() http.Header { return e.Headers }
+
+// ServerError is what Starlette sent for a failure nobody planned for: the plain text "Internal Server Error". The
+// page relies on the answer having no detail to show its own translated fallback.
+type ServerError struct{ Status int }
+
+func (e *ServerError) Error() string  { return "Internal Server Error" }
+func (e *ServerError) GetStatus() int { return e.Status }
+
+// ContentType makes the answer text/plain (see TextFormat).
+func (*ServerError) ContentType(string) string { return "text/plain; charset=utf-8" }
+
+// TextFormat is the format that writes a ServerError: register it as "text/plain" in the API's config.
+var TextFormat = huma.Format{
+	Marshal: func(w io.Writer, v any) error {
+		_, err := io.WriteString(w, "Internal Server Error")
+		return err
+	},
+	Unmarshal: func([]byte, any) error { return errors.New("text/plain is only for answers") },
+}
 
 // Domain is the answer for a business rule that was broken (Python's DomainError and its handler in main.py).
 type Domain struct {
@@ -134,6 +154,9 @@ func newError(status int, msg string, errs ...error) huma.StatusError {
 		} else {
 			slog.Error(msg, attrs...)
 		}
+	}
+	if status >= http.StatusInternalServerError {
+		return &ServerError{Status: status}
 	}
 	// Huma answers a body that isn't JSON, or is missing, with 400; here that is a 422, too
 	switch {
