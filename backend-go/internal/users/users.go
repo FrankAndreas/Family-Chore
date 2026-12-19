@@ -244,6 +244,12 @@ var specialUse = []string{"arpa", "invalid", "local", "localhost", "onion", "tes
 // localPart is what email-validator takes before the @ (no quoted form): letters, digits and these signs.
 var localPart = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+$")
 
+var (
+	// domainLabel is a part of a domain: letters, digits and hyphens, not beginning or ending with a hyphen.
+	domainLabel = regexp.MustCompile(`^[A-Za-z0-9\p{L}](?:[A-Za-z0-9\p{L}-]*[A-Za-z0-9\p{L}])?$`)
+	allDigits   = regexp.MustCompile(`^[0-9]+$`)
+)
+
 // emailOf is the address pydantic's EmailStr keeps (email-validator without the deliverability check): the address
 // part, its domain in lower case; a domain needs a period and may not be a special-use name; no quoted local part.
 // The error is the text of its 422.
@@ -262,6 +268,15 @@ func emailOf(raw string) (string, error) {
 	domain = strings.ToLower(domain)
 	if !strings.Contains(domain, ".") {
 		return "", errors.New("value is not a valid email address: The part after the @-sign is not valid. It should have a period.")
+	}
+	labels := strings.Split(domain, ".")
+	for _, label := range labels {
+		if !domainLabel.MatchString(label) {
+			return "", errors.New("value is not a valid email address: The part after the @-sign contains invalid characters.")
+		}
+	}
+	if allDigits.MatchString(labels[len(labels)-1]) {
+		return "", errors.New("value is not a valid email address: The part after the @-sign is not valid. It is not within a valid top-level domain.")
 	}
 	for _, name := range specialUse {
 		if domain == name || strings.HasSuffix(domain, "."+name) {
