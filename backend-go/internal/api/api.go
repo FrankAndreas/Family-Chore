@@ -13,6 +13,7 @@ import (
 
 	"github.com/frankandreas/family-hub/go/hub"
 
+	"github.com/frankandreas/family-chore/backend-go/internal/apierr"
 	"github.com/frankandreas/family-chore/backend-go/internal/auth"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
@@ -72,8 +73,8 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 	}
 	mux := http.NewServeMux()
-	s := &server{Deps: deps, api: humago.New(exactRoot{mux}, newConfig())}
-	s.api.UseMiddleware(auth.WithRequest)
+	s := &server{Deps: deps, api: jsonOnly{humago.New(exactRoot{mux}, newConfig())}}
+	s.api.UseMiddleware(auth.WithRequest, exactCase(s.api))
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "read_root",
@@ -92,6 +93,18 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
+}
+
+// jsonOnly answers in JSON whatever the request accepts (FastAPI did): the plain-text format is only for the 500, which
+// picks it itself.
+type jsonOnly struct{ huma.API }
+
+func (j jsonOnly) Negotiate(accept string) (string, error) {
+	ct, err := j.API.Negotiate(accept)
+	if ct == "text/plain" {
+		ct = "application/json"
+	}
+	return ct, err
 }
 
 // exactRoot registers a route that ends in a slash as exactly that path: Go's mux takes "GET /users/" for every path
@@ -121,6 +134,8 @@ func newConfig() huma.Config {
 	// No "$schema" property in response bodies: the answers are plain JSON
 	cfg.CreateHooks = nil
 	cfg.Transformers = append(cfg.Transformers, emptyLists)
+	// A failure nobody planned for is answered as Starlette did: plain text
+	cfg.Formats["text/plain"] = apierr.TextFormat
 	return cfg
 }
 
