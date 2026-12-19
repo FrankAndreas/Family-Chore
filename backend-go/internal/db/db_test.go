@@ -92,10 +92,6 @@ func TestSchemaMatchesPython(t *testing.T) {
 
 func TestOpenSettings(t *testing.T) {
 	d := open(t)
-	var mode string
-	if err := d.Conn.QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {
-		t.Errorf("journal_mode = %q, %v; want wal", mode, err)
-	}
 	var fk int
 	if err := d.Conn.QueryRow("PRAGMA foreign_keys").Scan(&fk); err != nil || fk != 1 {
 		t.Errorf("foreign_keys = %d, %v; want 1", fk, err)
@@ -332,5 +328,54 @@ func TestTimeIsStoredAsPythonStoresIt(t *testing.T) {
 	}
 	if err := back.Scan("2026-12-14 10:16:47.123456"); err != nil || back.Nanosecond() != 123456000 {
 		t.Errorf("Scan with a fraction = %v, %v", back, err)
+	}
+}
+
+func TestOpenKeepsPythonsJournalMode(t *testing.T) {
+	// journal_mode is stored in the file: Go must leave it as Python (the default rollback journal) makes it
+	pythonMade := func(t *testing.T) string {
+		path := tempPath(t)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		schema, err := os.ReadFile("create_head.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		conn, err := sql.Open("sqlite3", "file:"+path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		if _, err := conn.Exec(string(schema)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := conn.Exec("INSERT INTO alembic_version VALUES (?)", db.Head); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for name, path := range map[string]func(*testing.T) string{"fresh": tempPath, "Python-made": pythonMade} {
+		t.Run(name, func(t *testing.T) {
+			p := path(t)
+			d, err := db.Open(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var mode string
+			if err := d.Conn.QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "delete" {
+				t.Errorf("journal_mode = %q, %v; want delete", mode, err)
+			}
+			if _, err := d.Conn.Exec("INSERT INTO roles (name, multiplier_value) VALUES ('X', 1)"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(p + "-wal"); err == nil {
+				t.Error("a -wal file exists beside the database")
+			}
+			d.Close()
+			if _, err := os.Stat(p + "-wal"); err == nil {
+				t.Error("a -wal file exists after close")
+			}
+		})
 	}
 }

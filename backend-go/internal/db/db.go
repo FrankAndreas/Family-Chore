@@ -49,8 +49,8 @@ type DB struct {
 }
 
 // Open opens the database file at path, creating its folder, and checks or creates its schema. The one connection
-// serialises all access (SQLite allows one writer anyway): WAL, so a reader waits for no writer, foreign keys
-// enforced as Python's engine did, and a busy timeout for another process beside the server (a command, the update
+// serialises all access (SQLite allows one writer anyway): the journal mode is left as Python makes it (the default
+// rollback journal; it is stored in the file), foreign keys enforced as Python's engine did, and a busy timeout for another process beside the server (a command, the update
 // script). A transaction takes the write lock at its start. path ":memory:" is a database of its own.
 func Open(path string) (*DB, error) {
 	dsn := "file::memory:"
@@ -61,7 +61,7 @@ func Open(path string) (*DB, error) {
 		}
 		dsn = "file:" + path
 	}
-	conn, err := sql.Open("sqlite3", dsn+"?_foreign_keys=on&_busy_timeout=5000&_journal_mode=WAL&_txlock=immediate")
+	conn, err := sql.Open("sqlite3", dsn+"?_foreign_keys=on&_busy_timeout=5000&_txlock=immediate")
 	if err != nil {
 		return nil, fmt.Errorf("db: %w", err)
 	}
