@@ -128,6 +128,14 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - The daily reminder push goes out at 07:00, not with the midnight reset (Andreas). Tasks are still created at 00:00.
 - Photo formats: HEIC is accepted (Python refused it); BMP, TIFF and other rare Pillow formats are refused.
 - A hub colour `""` is stored as NULL (hub client v0.2.0).
+- Logins: a person the hub no longer lets in, hidden by a refresh during a request, gets 403 `no_access` for that
+  request; Admin routes need both the row (Admin role) and the hub (parent), so a freshly promoted parent may wait up to
+  a minute for the next refresh.
+- Deleting a person (after "Removed in the family hub") works: Go deletes their transactions, task instances,
+  notifications and push subscriptions in one transaction, and other people's transactions that pointed at the
+  person's task instances keep their points but lose the link. Python meant the same but failed with 500 for anyone
+  who had ever earned points.
+- The penalty push after `POST /users/{id}/penalize` is sent in the background, after the answer.
 
 ## Left to the builder
 
