@@ -36,7 +36,7 @@ The app runs as two containers, backend and frontend; the data lives in one SQLi
    sudo docker run --rm ghcr.io/frankandreas/family-chore-backend:latest python -m backend.generate_keys | sudo tee -a .env
    sudo chmod 600 .env
    ```
-   Optionally add `VAPID_CLAIMS_EMAIL=mailto:you@example.com` and the SMTP settings (see `.env.example`).
+   Optionally add `VAPID_CLAIMS_EMAIL=mailto:you@example.com` (see `.env.example`).
 4. **Start** with `sudo docker-compose up -d` (or as a Container Manager project on this folder) and
    log in as described in [Logging in](#logging-in-the-family-hub).
 

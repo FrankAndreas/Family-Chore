@@ -17,7 +17,7 @@ from ..services import tasks as tasks_service, scheduler, notifications
 from ..database import get_db
 from ..dependencies import get_current_user, get_current_admin_user, is_admin, require_self_or_admin
 from ..events import broadcaster
-from ..notifications_service import send_email_background, send_push_to_user_background
+from ..notifications_service import send_push_to_user_background
 from ..rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
@@ -173,17 +173,6 @@ async def complete_task(
                 f"Approval Required: {task_name}",
                 f"A photo for '{task_name}' requires your approval."
             )
-            if admin.email:
-                send_email_background(
-                    background_tasks,
-                    to_email=str(admin.email),
-                    subject=f"Approval Required: {task_name}",
-                    body=(
-                        f"Hi {admin.nickname},\n\n"
-                        f"A photo for the task '{task_name}' has been uploaded by another "
-                        "user and requires your approval.\nPlease review it at the God Mode Family Dashboard."
-                    )
-                )
 
     # Broadcast SSE event for real-time updates
     await broadcaster.broadcast("task_completed", {"instance_id": instance_id, "user_id": instance.user_id})

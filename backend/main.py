@@ -23,7 +23,7 @@ from .database import engine, SessionLocal
 from .services import scheduler as scheduler_service, notifications
 from .routers import analytics, notifications as notif_router, users, roles, tasks, rewards, transactions, system
 from .backup import BackupManager
-from .notifications_service import send_email_sync, send_push_to_user_sync
+from .notifications_service import send_push_to_user_sync
 from .dependencies import get_current_admin_user, get_current_user
 from .events import broadcaster
 from .exceptions import DomainError
@@ -49,11 +49,9 @@ def scheduled_daily_reset():
         if count > 0:
             logger.info(
                 f"Midnight scheduler: Generated {count} task instances")
-            # Send reminder emails directly (scheduler runs in its own thread)
+            # Push reminders directly (the scheduler runs in its own thread)
             users_to_notify = notifications.get_users_with_pending_daily_tasks(db)
-            notified_count = 0
             for user in users_to_notify:
-                # Always attempt to send a push notification
                 try:
                     send_push_to_user_sync(
                         user.id,
@@ -62,24 +60,6 @@ def scheduled_daily_reset():
                     )
                 except Exception as push_err:
                     logger.error(f"Midnight scheduler: Failed to send push to {user.nickname}: {push_err}")
-
-                if user.email:
-                    try:
-                        send_email_sync(
-                            str(user.email),
-                            "Your Daily Chores Await!",
-                            f"Hi {user.nickname},\n\n"
-                            "You have uncompleted daily chores waiting for you. Let's get them done!"
-                        )
-                        notified_count += 1
-                    except Exception as email_err:
-                        logger.error(
-                            f"Midnight scheduler: Failed to send email to {user.nickname}: {email_err}"
-                        )
-
-            if notified_count > 0:
-                logger.info(
-                    f"Midnight scheduler: Sent {notified_count} reminder emails.")
 
         else:
             logger.info("Midnight scheduler: No new instances needed")
