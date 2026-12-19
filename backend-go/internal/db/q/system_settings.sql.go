@@ -40,3 +40,32 @@ func (q *Queries) GetSystemSetting(ctx context.Context, key string) (SystemSetti
 	)
 	return i, err
 }
+
+const setSystemSettingValue = `-- name: SetSystemSettingValue :exec
+UPDATE system_settings SET value = ? WHERE "key" = ?
+`
+
+type SetSystemSettingValueParams struct {
+	Value string
+	Key   string
+}
+
+func (q *Queries) SetSystemSettingValue(ctx context.Context, arg SetSystemSettingValueParams) error {
+	_, err := q.db.ExecContext(ctx, setSystemSettingValue, arg.Value, arg.Key)
+	return err
+}
+
+const setSystemSettingValueAndDescription = `-- name: SetSystemSettingValueAndDescription :exec
+UPDATE system_settings SET value = ?, description = ? WHERE "key" = ?
+`
+
+type SetSystemSettingValueAndDescriptionParams struct {
+	Value       string
+	Description sql.NullString
+	Key         string
+}
+
+func (q *Queries) SetSystemSettingValueAndDescription(ctx context.Context, arg SetSystemSettingValueAndDescriptionParams) error {
+	_, err := q.db.ExecContext(ctx, setSystemSettingValueAndDescription, arg.Value, arg.Description, arg.Key)
+	return err
+}

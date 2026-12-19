@@ -164,3 +164,6 @@ func btoi(b bool) int {
 	}
 	return 0
 }
+
+// User is a row of the table users.
+type User = q.User

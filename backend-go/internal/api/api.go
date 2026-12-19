@@ -6,17 +6,22 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/frankandreas/family-hub/go/hub"
 
+	"github.com/frankandreas/family-chore/backend-go/internal/auth"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
+	"github.com/frankandreas/family-chore/backend-go/internal/roles"
+	"github.com/frankandreas/family-chore/backend-go/internal/themes"
+	"github.com/frankandreas/family-chore/backend-go/internal/users"
 )
 
 // Deps is what the handlers need. Its fields come with the parts that use them.
@@ -25,6 +30,8 @@ type Deps struct {
 	Settings config.Settings
 	// Hub is the family hub as the chore app sees it.
 	Hub *hub.Client
+	// Auth resolves the logins and owns the people refresh (nil: a new one for DB and Hub).
+	Auth *auth.Auth
 	// Clock is the app's time (nil: the real one); tests fix it.
 	Clock clock.Clock
 	// Events broadcasts the live updates (nil: nobody listens).
@@ -47,7 +54,7 @@ type rootOutput struct {
 // New returns the API handler: the routes behind CORS as Python's CORSMiddleware makes it.
 func New(deps Deps) http.Handler {
 	_, mux := newServer(deps)
-	return cors(mux, deps.Settings.AllowedOrigins())
+	return cors(fastAPIErrors(mux), deps.Settings.AllowedOrigins())
 }
 
 // Document is the API's OpenAPI document, as JSON (served at /openapi.json too). The frontend's types are generated
@@ -61,8 +68,12 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.Clock == nil {
 		deps.Clock = clock.Real{}
 	}
+	if deps.Auth == nil {
+		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
+	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: humago.New(exactRoot{mux}, newConfig())}
+	s.api.UseMiddleware(auth.WithRequest)
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "read_root",
@@ -74,17 +85,35 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		out.Body.Message = "Welcome to ChoreSpec API"
 		return out, nil
 	})
+	users.Register(s.api, users.Deps{
+		DB: deps.DB, Auth: deps.Auth, Hub: deps.Hub, Clock: deps.Clock, Events: deps.Events, Push: deps.Push,
+	})
+	roles.Register(s.api, roles.Deps{DB: deps.DB, Auth: deps.Auth})
+	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
+	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }
 
-// exactRoot registers the route "/" as exactly "/": Go's mux takes "GET /" for every path that has no route.
+// exactRoot registers a route that ends in a slash as exactly that path: Go's mux takes "GET /users/" for every path
+// below it, FastAPI's routes are exact.
 type exactRoot struct{ *http.ServeMux }
 
 func (m exactRoot) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
-	if len(pattern) > 2 && pattern[len(pattern)-2:] == " /" {
+	if strings.HasSuffix(pattern, "/") {
 		pattern += "{$}"
 	}
 	m.ServeMux.HandleFunc(pattern, handler)
+}
+
+// allowUnknownProperties makes the request bodies take properties they don't know and ignore them, as pydantic does
+// (Huma refuses them with "additionalProperties": false). Dropping the keyword, not setting it to true, keeps
+// "additionalProperties" out of the document's types. Called when every route is registered.
+func allowUnknownProperties(r huma.Registry) {
+	for _, schema := range r.Map() {
+		if allowed, ok := schema.AdditionalProperties.(bool); ok && !allowed {
+			schema.AdditionalProperties = nil
+		}
+	}
 }
 
 func newConfig() huma.Config {
