@@ -7,7 +7,6 @@ pydantic>=2.14.4
 pydantic-settings>=2.16.4
 python-multipart>=0.0.34
 alembic>=1.20.1
-psycopg[binary]>=3.3.10
 apscheduler>=3.11.3
 slowapi>=0.1.10
 pywebpush==2.5.0

@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,16 @@ class Settings(BaseSettings):
     VAPID_CLAIMS_EMAIL: str = "mailto:admin@example.com"
     VAPID_PRIVATE_KEY: str = ""
     VAPID_PUBLIC_KEY: str = ""
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def _sqlite_only(cls, value: str) -> str:
+        if not value.startswith("sqlite:///"):
+            raise ValueError(
+                "DATABASE_URL must be a SQLite URL (sqlite:///path/to/file.db); "
+                "this app no longer supports other databases"
+            )
+        return value
 
     model_config = SettingsConfigDict(
         env_file=".env",
