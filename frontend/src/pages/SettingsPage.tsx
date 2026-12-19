@@ -88,7 +88,7 @@ const SettingsPage: React.FC = () => {
                                 checked={notificationsEnabled}
                                 onChange={(e) => setNotificationsEnabled(e.target.checked)}
                             />
-                            {t('settings.enableEmailNotifications', 'Enable Email Notifications')}
+                            {t('settings.enableNotifications', 'Enable notifications')}
                         </label>
                         <small className="block text-muted">{t('settings.emailNotificationsDesc', 'Receive daily reminders and approval requests.')}</small>
                     </div>
