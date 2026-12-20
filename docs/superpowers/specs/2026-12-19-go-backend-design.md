@@ -138,7 +138,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
   person's task instances keep their points but lose the link. Python meant the same but failed with 500 for anyone
   who had ever earned points.
 - The penalty push after `POST /users/{id}/penalize` is sent in the background, after the answer.
-- The daily reset and completing a task each run in one transaction (Python committed in steps), so a failure
+- The daily reset, completing a task and redeeming a reward (with its notifications) each run in one transaction
+  (Python committed in steps), so a failure
   leaves nothing half done.
 - An e-mail address typed with a punycode domain (`xn--…`) is stored as typed; Python stored its Unicode form. Both
   reach the same mailbox.
