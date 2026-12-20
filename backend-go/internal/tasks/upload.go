@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"mime"
-	"net"
 	"net/http"
 	"os"
 	"reflect"
@@ -64,31 +63,11 @@ func registerUpload(api huma.API, d Deps) {
 	}
 }
 
-// rateLimited is the answer slowapi's handler gave: 429 and {"error": "Rate limit exceeded: 20 per 1 minute"}.
-type rateLimited struct {
-	Message string `json:"error"`
-}
-
-func (e *rateLimited) Error() string  { return e.Message }
-func (e *rateLimited) GetStatus() int { return http.StatusTooManyRequests }
-
 // allow counts the upload against the limit: 20 a minute per client address and request path (Python: slowapi's
 // "20/minute", keyed on the address and the path, so every instance has its own count). It is asked once the form's
 // file is reached: FastAPI answered a form without a file (422) before the decorator counted, and a login that failed
 // before it too. Off with TESTING=True (Limiter nil).
-func (d Deps) allow(r *http.Request) error {
-	if d.Limiter == nil {
-		return nil
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if !d.Limiter.Allow(host + " " + r.URL.Path) {
-		return &rateLimited{Message: "Rate limit exceeded: 20 per 1 minute"}
-	}
-	return nil
-}
+func (d Deps) allow(r *http.Request) error { return d.Limiter.Check(r) }
 
 func (d Deps) uploadPhoto(ctx context.Context, id int64) (*instanceOut, error) {
 	defer memtrim.Soon()

@@ -1,13 +1,16 @@
 package notifications_test
 
 import (
-	"github.com/frankandreas/family-chore/backend-go/internal/config"
+	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/apitest"
+	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 )
 
@@ -162,5 +165,113 @@ func TestPendingDailyTaskNamesAreTheOpenDailyOnesByName(t *testing.T) {
 	got, err := notifications.PendingDailyTaskNames(t.Context(), s.DB, ben, apitest.Today)
 	if err != nil || strings.Join(got, ",") != "Dishes,Zebra" {
 		t.Fatalf("names = %v, %v", got, err)
+	}
+}
+
+type mailbox struct {
+	*mailer.Mailer
+	mu   sync.Mutex
+	mail []mailer.Mail
+}
+
+func newMailbox() *mailbox {
+	b := &mailbox{Mailer: mailer.New(config.Settings{ResendAPIKey: "k", MailFrom: "chores@example.org"})}
+	b.Deliver = func(m mailer.Mail) error {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.mail = append(b.mail, m)
+		return nil
+	}
+	return b
+}
+
+func (b *mailbox) sent(t *testing.T) []mailer.Mail {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if !b.Wait(ctx) {
+		t.Fatal("the mails are not sent")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]mailer.Mail(nil), b.mail...)
+}
+
+func TestTestMailGoesToCaller(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org', preferred_language = 'en' WHERE id = ?", id)
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 202 || r.JSON()["message"] != "Test mail sent" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+	got := box.sent(t)
+	if len(got) != 1 || got[0].To[0] != "anna@example.org" || got[0].Subject != "Test mail from Chores" {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestTestMailInGermanByDefault(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if got := box.sent(t); len(got) != 1 || got[0].Subject != "Testmail von Aufgaben" {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestTestMailNotConfigured(t *testing.T) {
+	s := apitest.New(t)
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 400 || r.Detail() != "Mails are not set up on this server" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+}
+
+func TestTestMailWithoutAddress(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	for _, empty := range []string{"NULL", "''"} {
+		s.Exec("UPDATE users SET email = "+empty+" WHERE id = ?", id)
+		r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+		if r.Status != 400 || r.Detail() != "You have no e-mail address" {
+			t.Fatalf("answer = %d %s", r.Status, r.Body)
+		}
+	}
+	if got := box.sent(t); len(got) != 0 {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestTestMailNeedsALogin(t *testing.T) {
+	s := apitest.New(t, apitest.WithMail(newMailbox().Mailer))
+	if r := s.Do("POST", "/notifications/mail/test", nil); r.Status != 401 && r.Status != 403 {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+}
+
+func TestTestMailRateLimited(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer),
+		apitest.WithSettings(config.Settings{Testing: "False", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores"}))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	for i := 1; i <= 20; i++ {
+		if r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil); r.Status != 202 {
+			t.Fatalf("mail %d: %d %s", i, r.Status, r.Body)
+		}
+	}
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 429 || r.JSON()["error"] != "Rate limit exceeded: 20 per 1 minute" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+	if got := box.sent(t); len(got) != 20 {
+		t.Fatalf("%d mails sent", len(got))
 	}
 }

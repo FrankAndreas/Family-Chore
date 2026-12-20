@@ -146,6 +146,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	notifications.Register(s.api, notifications.Deps{
 		DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Push: deps.Push, PublicKey: deps.Settings.VapidPublicKey, Mail: deps.Mail,
+		Limiter: limiter, AppURL: deps.Settings.AppPublicURL,
 	})
 	jobs.Register(s.api, jobs.RouteDeps{Auth: deps.Auth, Backups: deps.Backups})
 	events.Register(s.api, deps.Auth, hub)

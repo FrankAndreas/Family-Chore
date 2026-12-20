@@ -3,6 +3,8 @@
 package ratelimit
 
 import (
+	"net"
+	"net/http"
 	"sync"
 	"time"
 )
@@ -56,4 +58,28 @@ func (l *Limiter) Len() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.clients)
+}
+
+// Exceeded is the answer slowapi's handler gave: 429 and {"error": "Rate limit exceeded: 20 per 1 minute"}.
+type Exceeded struct {
+	Message string `json:"error"`
+}
+
+func (e *Exceeded) Error() string  { return e.Message }
+func (e *Exceeded) GetStatus() int { return http.StatusTooManyRequests }
+
+// Check counts the request against the limit per client address and request path (slowapi's key). A nil limiter
+// (TESTING=True) allows everything.
+func (l *Limiter) Check(r *http.Request) error {
+	if l == nil {
+		return nil
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if !l.Allow(host + " " + r.URL.Path) {
+		return &Exceeded{Message: "Rate limit exceeded: 20 per 1 minute"}
+	}
+	return nil
 }

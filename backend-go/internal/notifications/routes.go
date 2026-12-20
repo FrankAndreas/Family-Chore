@@ -2,6 +2,8 @@ package notifications
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -12,7 +14,9 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
 	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
+	"github.com/frankandreas/family-chore/backend-go/internal/mails"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
+	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
 )
 
 // Deps is what the routes need.
@@ -25,6 +29,10 @@ type Deps struct {
 	PublicKey string
 	// Mail sends the mails (nil: mails are off).
 	Mail *mailer.Mailer
+	// Limiter is the 20 a minute per client and path (nil: none, TESTING=True), shared with the photo upload.
+	Limiter *ratelimit.Limiter
+	// AppURL is the public link of the app, for the mails (may be empty).
+	AppURL string
 }
 
 // Notification is a notification as it is answered.
@@ -86,6 +94,46 @@ func Register(api huma.API, d Deps) {
 			}
 		}{}
 		out.Body.Configured = d.Mail.Configured()
+		return out, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "send_test_mail", Method: http.MethodPost, Path: "/notifications/mail/test", Tags: tags,
+		Summary: "Send Test Mail", DefaultStatus: http.StatusAccepted,
+		Description: "Send a test mail to the caller's own address (20 a minute per client).",
+	}, func(ctx context.Context, _ *struct{}) (*struct {
+		Body struct {
+			Message string `json:"message"`
+		}
+	}, error) {
+		if err := d.Limiter.Check(auth.Request(ctx)); err != nil {
+			return nil, err
+		}
+		if !d.Mail.Configured() {
+			return nil, apierr.New(http.StatusBadRequest, "Mails are not set up on this server", nil)
+		}
+		// The address is read again: the login may be a little older than a change made on another page
+		me, err := d.DB.Q.GetUser(ctx, auth.User(ctx).ID)
+		if err != nil {
+			return nil, err
+		}
+		if !me.Email.Valid || me.Email.String == "" {
+			return nil, apierr.New(http.StatusBadRequest, "You have no e-mail address", nil)
+		}
+		// A failed language read is the German default, as in the reminder job
+		family, err := FamilyLanguage(ctx, d.DB.Q)
+		if err != nil {
+			slog.Warn("Could not read the family language for the test mail", "kind", fmt.Sprintf("%T", err))
+			family = ""
+		}
+		subject, text := mails.Test(mails.Lang(me.PreferredLanguage, family))
+		d.Mail.Queue(me.Email.String, subject, text, d.AppURL, "Test")
+		out := &struct {
+			Body struct {
+				Message string `json:"message"`
+			}
+		}{}
+		out.Body.Message = "Test mail sent"
 		return out, nil
 	})
 
