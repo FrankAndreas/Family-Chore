@@ -7,6 +7,8 @@ package q
 
 import (
 	"context"
+
+	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
 )
 
 const activeUsersByStreak = `-- name: ActiveUsersByStreak :many
@@ -106,32 +108,34 @@ func (q *Queries) ActiveUsersWithRole(ctx context.Context) ([]ActiveUsersWithRol
 	return items, nil
 }
 
-const completedOnDay = `-- name: CompletedOnDay :many
+const completedBetween = `-- name: CompletedBetween :many
 SELECT task_instances.id, task_instances.task_id, task_instances.user_id, task_instances.due_time, task_instances.completed_at, task_instances.status, task_instances.completion_photo_url, tasks.id, tasks.name, tasks.description, tasks.base_points, tasks.assigned_role_id, tasks.schedule_type, tasks.default_due_time, tasks.recurrence_min_days, tasks.recurrence_max_days, tasks.requires_photo_verification
 FROM task_instances JOIN tasks ON task_instances.task_id = tasks.id
-WHERE task_instances.user_id = ? AND task_instances.status = 'COMPLETED'
-  AND date(task_instances.completed_at) = CAST(?2 AS TEXT)
+WHERE task_instances.user_id = ?1 AND task_instances.status = 'COMPLETED'
+  AND task_instances.completed_at >= ?2 AND task_instances.completed_at < ?3
+ORDER BY task_instances.id
 `
 
-type CompletedOnDayParams struct {
+type CompletedBetweenParams struct {
 	UserID int64
-	Day    string
+	From   stored.NullTime
+	Until  stored.NullTime
 }
 
-type CompletedOnDayRow struct {
+type CompletedBetweenRow struct {
 	TaskInstance TaskInstance
 	Task         Task
 }
 
-func (q *Queries) CompletedOnDay(ctx context.Context, arg CompletedOnDayParams) ([]CompletedOnDayRow, error) {
-	rows, err := q.db.QueryContext(ctx, completedOnDay, arg.UserID, arg.Day)
+func (q *Queries) CompletedBetween(ctx context.Context, arg CompletedBetweenParams) ([]CompletedBetweenRow, error) {
+	rows, err := q.db.QueryContext(ctx, completedBetween, arg.UserID, arg.From, arg.Until)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CompletedOnDayRow
+	var items []CompletedBetweenRow
 	for rows.Next() {
-		var i CompletedOnDayRow
+		var i CompletedBetweenRow
 		if err := rows.Scan(
 			&i.TaskInstance.ID,
 			&i.TaskInstance.TaskID,
@@ -164,29 +168,31 @@ func (q *Queries) CompletedOnDay(ctx context.Context, arg CompletedOnDayParams) 
 	return items, nil
 }
 
-const completedPerDayAndPerson = `-- name: CompletedPerDayAndPerson :many
-SELECT CAST(date(task_instances.completed_at) AS TEXT) AS day, users.nickname, count(task_instances.id) AS cnt
+const completionsSince = `-- name: CompletionsSince :many
+SELECT task_instances.user_id, users.nickname, task_instances.completed_at
 FROM task_instances JOIN users ON task_instances.user_id = users.id
-WHERE task_instances.status = 'COMPLETED' AND date(task_instances.completed_at) >= CAST(?1 AS TEXT)
-GROUP BY date(task_instances.completed_at), users.nickname
+WHERE task_instances.status = 'COMPLETED' AND task_instances.completed_at >= ?1
+ORDER BY task_instances.id
 `
 
-type CompletedPerDayAndPersonRow struct {
-	Day      string
-	Nickname string
-	Cnt      int64
+type CompletionsSinceRow struct {
+	UserID      int64
+	Nickname    string
+	CompletedAt stored.NullTime
 }
 
-func (q *Queries) CompletedPerDayAndPerson(ctx context.Context, since string) ([]CompletedPerDayAndPersonRow, error) {
-	rows, err := q.db.QueryContext(ctx, completedPerDayAndPerson, since)
+// The completions from the instant on, for grouping by the family's day in Go (SQLite knows no time zones but UTC and
+// the server's).
+func (q *Queries) CompletionsSince(ctx context.Context, since stored.NullTime) ([]CompletionsSinceRow, error) {
+	rows, err := q.db.QueryContext(ctx, completionsSince, since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CompletedPerDayAndPersonRow
+	var items []CompletionsSinceRow
 	for rows.Next() {
-		var i CompletedPerDayAndPersonRow
-		if err := rows.Scan(&i.Day, &i.Nickname, &i.Cnt); err != nil {
+		var i CompletionsSinceRow
+		if err := rows.Scan(&i.UserID, &i.Nickname, &i.CompletedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -198,88 +204,4 @@ func (q *Queries) CompletedPerDayAndPerson(ctx context.Context, since string) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const completedPerNickname = `-- name: CompletedPerNickname :many
-SELECT users.nickname, count(task_instances.id) AS cnt
-FROM users JOIN task_instances ON task_instances.user_id = users.id
-WHERE task_instances.status = 'COMPLETED' AND date(task_instances.completed_at) >= CAST(?1 AS TEXT)
-GROUP BY users.nickname
-ORDER BY count(task_instances.id) DESC
-`
-
-type CompletedPerNicknameRow struct {
-	Nickname string
-	Cnt      int64
-}
-
-func (q *Queries) CompletedPerNickname(ctx context.Context, since string) ([]CompletedPerNicknameRow, error) {
-	rows, err := q.db.QueryContext(ctx, completedPerNickname, since)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CompletedPerNicknameRow
-	for rows.Next() {
-		var i CompletedPerNicknameRow
-		if err := rows.Scan(&i.Nickname, &i.Cnt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const completedPerPersonAndDay = `-- name: CompletedPerPersonAndDay :many
-SELECT task_instances.user_id, CAST(date(task_instances.completed_at) AS TEXT) AS day, count(task_instances.id) AS cnt
-FROM task_instances
-WHERE task_instances.status = 'COMPLETED' AND date(task_instances.completed_at) >= CAST(?1 AS TEXT)
-GROUP BY task_instances.user_id, date(task_instances.completed_at)
-`
-
-type CompletedPerPersonAndDayRow struct {
-	UserID int64
-	Day    string
-	Cnt    int64
-}
-
-func (q *Queries) CompletedPerPersonAndDay(ctx context.Context, since string) ([]CompletedPerPersonAndDayRow, error) {
-	rows, err := q.db.QueryContext(ctx, completedPerPersonAndDay, since)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CompletedPerPersonAndDayRow
-	for rows.Next() {
-		var i CompletedPerPersonAndDayRow
-		if err := rows.Scan(&i.UserID, &i.Day, &i.Cnt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const completedSince = `-- name: CompletedSince :one
-SELECT count(task_instances.id) FROM task_instances
-WHERE task_instances.status = 'COMPLETED' AND date(task_instances.completed_at) >= CAST(?1 AS TEXT)
-`
-
-func (q *Queries) CompletedSince(ctx context.Context, since string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, completedSince, since)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
