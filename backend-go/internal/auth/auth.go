@@ -105,8 +105,11 @@ func RequestToken(r *http.Request) (string, bool) {
 	if strings.EqualFold(scheme, "bearer") && strings.TrimSpace(value) != "" {
 		return strings.TrimSpace(value), false
 	}
-	if cookie, err := r.Cookie(CookieName); err == nil && cookie.Value != "" {
-		return cookie.Value, true
+	// Two cookies of one name: Starlette's parser keeps the last, so do we
+	if cookies := r.CookiesNamed(CookieName); len(cookies) > 0 {
+		if value := cookies[len(cookies)-1].Value; value != "" {
+			return value, true
+		}
 	}
 	return "", false
 }

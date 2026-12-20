@@ -315,6 +315,17 @@ func TestAHubCookieBesideCloudflaresLoginCountsForNothing(t *testing.T) {
 	}
 }
 
+func TestTwoHubCookiesTheLastCounts(t *testing.T) {
+	// Starlette's cookie parser keeps the last of two cookies of one name; Go's r.Cookie the first
+	s := hubWorld(t)
+	s.Fake.Add("Mia", "CHILD")
+	cookies := "hub_session=" + fakehub.Token("Nobody") + "; hub_session=" + fakehub.Token("Mia")
+	got := s.Do("GET", "/users/me", nil, apitest.Headers{"Cookie": cookies})
+	if got.Status != 200 || got.JSON()["nickname"] != "Mia" {
+		t.Fatalf("status %d, body %s", got.Status, got.Body)
+	}
+}
+
 func TestACloudflareTokenAtHomeIsNoLogin(t *testing.T) {
 	// Which login a request carries depends on where it came from, never on the token's text (security review
 	// 2026-10-31): at home Cloudflare's token goes to the hub as a hub login, which it is not
