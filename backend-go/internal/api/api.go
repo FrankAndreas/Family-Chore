@@ -14,6 +14,7 @@ import (
 
 	"github.com/frankandreas/family-hub/go/hub"
 
+	"github.com/frankandreas/family-chore/backend-go/internal/analytics"
 	"github.com/frankandreas/family-chore/backend-go/internal/apierr"
 	"github.com/frankandreas/family-chore/backend-go/internal/auth"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
@@ -23,10 +24,12 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
+	"github.com/frankandreas/family-chore/backend-go/internal/rewards"
 	"github.com/frankandreas/family-chore/backend-go/internal/roles"
 	"github.com/frankandreas/family-chore/backend-go/internal/system"
 	"github.com/frankandreas/family-chore/backend-go/internal/tasks"
 	"github.com/frankandreas/family-chore/backend-go/internal/themes"
+	"github.com/frankandreas/family-chore/backend-go/internal/transactions"
 	"github.com/frankandreas/family-chore/backend-go/internal/users"
 )
 
@@ -116,6 +119,9 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
 	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push,
 		UploadsDir: deps.UploadsDir, Limiter: limiter})
+	rewards.Register(s.api, rewards.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
+	transactions.Register(s.api, transactions.Deps{DB: deps.DB, Auth: deps.Auth})
+	analytics.Register(s.api, analytics.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock})
 	photos.Register(s.api, photos.Deps{Auth: deps.Auth, Dir: deps.UploadsDir})
 	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)

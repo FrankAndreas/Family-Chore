@@ -2,6 +2,7 @@ package apitest
 
 import (
 	"database/sql"
+	"testing"
 	"time"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
@@ -94,3 +95,6 @@ func (s *Server) Count(query string, args ...any) int {
 	}
 	return n
 }
+
+// T is the test the server belongs to.
+func (s *Server) T() *testing.T { return s.t }
