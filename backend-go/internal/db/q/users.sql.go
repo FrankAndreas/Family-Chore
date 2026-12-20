@@ -179,6 +179,20 @@ func (q *Queries) AllUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
+const clearEmailHeldByOthers = `-- name: ClearEmailHeldByOthers :exec
+UPDATE users SET email = NULL WHERE email = ? AND (hub_id IS NULL OR hub_id != ?)
+`
+
+type ClearEmailHeldByOthersParams struct {
+	Email sql.NullString
+	HubID sql.NullInt64
+}
+
+func (q *Queries) ClearEmailHeldByOthers(ctx context.Context, arg ClearEmailHeldByOthersParams) error {
+	_, err := q.db.ExecContext(ctx, clearEmailHeldByOthers, arg.Email, arg.HubID)
+	return err
+}
+
 const deleteNotificationsOfUser = `-- name: DeleteNotificationsOfUser :exec
 DELETE FROM notifications WHERE user_id = ?
 `
@@ -616,6 +630,22 @@ func (q *Queries) SetUserEarnings(ctx context.Context, arg SetUserEarningsParams
 		arg.ID,
 	)
 	return err
+}
+
+const setUserEmailByHubID = `-- name: SetUserEmailByHubID :one
+UPDATE users SET email = ? WHERE hub_id = ? RETURNING id
+`
+
+type SetUserEmailByHubIDParams struct {
+	Email sql.NullString
+	HubID sql.NullInt64
+}
+
+func (q *Queries) SetUserEmailByHubID(ctx context.Context, arg SetUserEmailByHubIDParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, setUserEmailByHubID, arg.Email, arg.HubID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const setUserLanguage = `-- name: SetUserLanguage :exec

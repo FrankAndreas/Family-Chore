@@ -51,6 +51,16 @@ type People struct {
 	mu      sync.Mutex
 	last    time.Time // when the last refresh finished; zero: not yet
 	running *refresh  // nil: none
+	// fromHub: the rows whose address the last applied refresh took from the hub (the hub shares addresses with this app)
+	fromHub map[int64]bool
+}
+
+// EmailFromHub is true when the person's address comes from the family hub as of the last applied refresh (false before
+// any): then the app doesn't let it be changed here.
+func (p *People) EmailFromHub(userID int64) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.fromHub[userID]
 }
 
 // New is the people of the app's database, refreshed through client.
@@ -110,16 +120,17 @@ func (p *People) fetchAndApply(ctx context.Context, login hub.Login) error {
 	if len(people) == 0 {
 		return nil
 	}
-	err = p.apply(ctx, people)
+	fromHub, err := p.apply(ctx, people)
 	var sqliteErr sqlite3.Error
 	if errors.As(err, &sqliteErr) && sqliteErr.Code == sqlite3.ErrConstraint {
 		// Another process got there first: start from what it wrote
-		err = p.apply(ctx, people)
+		fromHub, err = p.apply(ctx, people)
 	}
 	if err != nil {
 		return err
 	}
 	p.mu.Lock()
+	p.fromHub = fromHub
 	p.last = p.now()
 	p.mu.Unlock()
 	return nil
@@ -153,9 +164,13 @@ func language(l string) sql.NullString {
 	return sql.NullString{}
 }
 
-// apply is Python's _apply, in one transaction (the hub was asked before, nothing slow runs inside).
-func (p *People) apply(ctx context.Context, people []hub.Person) error {
-	return p.DB.Tx(ctx, func(tx *db.Queries) error {
+// apply is Python's _apply, in one transaction (the hub was asked before, nothing slow runs inside). It answers whose
+// address the hub gave (by row id), for the caller to keep once the transaction has committed.
+func (p *People) apply(ctx context.Context, people []hub.Person) (map[int64]bool, error) {
+	fromHub := map[int64]bool{}
+	err := p.DB.Tx(ctx, func(tx *db.Queries) error {
+		// A rerun after a lost race starts from nothing
+		fromHub = map[int64]bool{}
 		rows, err := tx.AllUsers(ctx)
 		if err != nil {
 			return err
@@ -312,6 +327,32 @@ func (p *People) apply(ctx context.Context, people []hub.Person) error {
 				return err
 			}
 		}
+		// The addresses the hub shares (stored as it sent them; none: NULL). Before any is set, every other row that has
+		// an incoming address lets go of it (the hub is right: a typed address may be taken by its owner, addresses may
+		// be swapped), as the column is unique. A person the hub doesn't share addresses of keeps theirs.
+		for _, person := range people {
+			if person.EmailShared && person.Email != "" {
+				err := tx.ClearEmailHeldByOthers(ctx, q.ClearEmailHeldByOthersParams{
+					Email: sql.NullString{String: person.Email, Valid: true}, HubID: sql.NullInt64{Int64: int64(person.ID), Valid: true},
+				})
+				if err != nil {
+					return err
+				}
+			}
+		}
+		for _, person := range people {
+			if !person.EmailShared {
+				continue
+			}
+			id, err := tx.SetUserEmailByHubID(ctx, q.SetUserEmailByHubIDParams{
+				Email: nullable(person.Email), HubID: sql.NullInt64{Int64: int64(person.ID), Valid: true},
+			})
+			if err != nil {
+				return err
+			}
+			fromHub[id] = true
+		}
 		return nil
 	})
+	return fromHub, err
 }

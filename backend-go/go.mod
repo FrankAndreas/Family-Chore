@@ -3,7 +3,7 @@ module github.com/frankandreas/family-chore/backend-go
 go 1.26.10
 
 require (
-	github.com/frankandreas/family-hub/go v0.2.0
+	github.com/frankandreas/family-hub/go v0.3.0
 	github.com/mattn/go-sqlite3 v1.14.55
 )
 

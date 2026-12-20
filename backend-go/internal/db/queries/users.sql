@@ -45,6 +45,12 @@ UPDATE users
 SET hub_id = ?, nickname = ?, role_id = ?, preferred_language = ?, theme = ?, color = ?, is_active = 1
 WHERE id = ?;
 
+-- name: ClearEmailHeldByOthers :exec
+UPDATE users SET email = NULL WHERE email = ? AND (hub_id IS NULL OR hub_id != ?);
+
+-- name: SetUserEmailByHubID :one
+UPDATE users SET email = ? WHERE hub_id = ? RETURNING id;
+
 -- name: HideUser :exec
 UPDATE users SET is_active = 0 WHERE id = ?;
 
