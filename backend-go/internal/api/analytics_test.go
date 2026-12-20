@@ -1,6 +1,7 @@
 package api_test
 
-// tests/unit/test_analytics.py, and the day boundaries Python keeps: the days are UTC days of the stored text.
+// tests/unit/test_analytics.py, and the day boundaries: a day is the family's day (the clock's zone), not the UTC day
+// Python grouped by.
 
 import (
 	"fmt"
@@ -233,39 +234,48 @@ func TestHeatmapDetailsUnknownUserReturns404(t *testing.T) {
 
 // What the day boundaries are.
 
-func TestADayIsAUTCDayNearMidnight(t *testing.T) {
+func TestADayIsTheFamilysDayNearMidnight(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := apitest.New(t)
 	user := s.AddPerson("Night", "Child")
 	task := s.InsertTask(apitest.Task{Name: "T", BasePoints: 1, DefaultDueTime: "10:00"})
-	// The clock is 23:59:59.999999 UTC on the 19th: the week is the 13th to the 19th
-	s.Clock.Set(time.Date(2026, 12, 19, 23, 59, 59, 999999000, time.UTC))
-	completedAt(s, task, user, time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))            // first second of the week: counts
-	completedAt(s, task, user, time.Date(2026, 12, 12, 23, 59, 59, 999999000, time.UTC)) // the last second before: does not
-	completedAt(s, task, user, time.Date(2026, 12, 19, 23, 59, 59, 0, time.UTC))         // the last day: counts
+	// 00:30 on the 20th in Berlin (23:30 UTC on the 19th): the week is the 14th to the 20th
+	s.Clock.Set(time.Date(2026, 12, 20, 0, 30, 0, 0, berlin))
+	completedAt(s, task, user, time.Date(2026, 12, 19, 23, 15, 0, 0, time.UTC))  // 00:15 on the 20th: the last day
+	completedAt(s, task, user, time.Date(2026, 12, 13, 23, 0, 0, 0, time.UTC))   // 00:00 on the 14th: the first day
+	completedAt(s, task, user, time.Date(2026, 12, 13, 22, 59, 59, 0, time.UTC)) // 23:59:59 on the 13th: before the week
 	weekly := s.As(admin).Get("/analytics/weekly").List()
-	if weekly[0]["date"] != "2026-12-13" || weekly[6]["date"] != "2026-12-19" || weekly[0]["Night"] != 1.0 || weekly[6]["Night"] != 1.0 {
+	if weekly[0]["date"] != "2026-12-14" || weekly[6]["date"] != "2026-12-20" || weekly[0]["Night"] != 1.0 || weekly[6]["Night"] != 1.0 {
 		t.Fatalf("weekly = %v", weekly)
 	}
-	if got := s.As(admin).Get("/analytics/summary").JSON()["week_total_tasks"]; got != 2.0 {
-		t.Fatalf("week total = %v", got)
+	summary := s.As(admin).Get("/analytics/summary").JSON()
+	if summary["week_total_tasks"] != 2.0 || summary["top_performer"].(map[string]any)["count"] != 2.0 {
+		t.Fatalf("summary = %v", summary)
 	}
-	// Just after midnight UTC the week has moved on: the 13th is out and the 20th is the last day
-	s.Clock.Set(time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC))
-	weekly = s.As(admin).Get("/analytics/weekly").List()
-	if weekly[0]["date"] != "2026-12-14" || weekly[6]["date"] != "2026-12-20" || weekly[0]["Night"] != nil || weekly[5]["Night"] != 1.0 {
-		t.Fatalf("weekly = %v", weekly)
-	}
-	if got := s.As(admin).Get("/analytics/summary").JSON()["week_total_tasks"]; got != 1.0 {
-		t.Fatalf("week total = %v", got)
-	}
-	// The heatmap's day is the same UTC day
 	heat := s.As(admin).Get("/analytics/heatmap?days=7").JSON()["users"].([]any)[0].(map[string]any)["days"].([]any)
-	if heat[0].(map[string]any)["date"] != "2026-12-14" || heat[6].(map[string]any)["date"] != "2026-12-20" {
+	first, last := heat[0].(map[string]any), heat[6].(map[string]any)
+	if first["date"] != "2026-12-14" || first["count"] != 1.0 || last["date"] != "2026-12-20" || last["count"] != 1.0 {
 		t.Fatalf("heatmap = %v", heat)
+	}
+	// The details of a cell are that family day's tasks, with completed_at still the UTC instant
+	details := func(date string) []any {
+		return s.As(admin).Get(fmt.Sprintf("/analytics/heatmap/details?user_id=%d&date=%s", user, date)).JSON()["tasks"].([]any)
+	}
+	if got := details("2026-12-20"); len(got) != 1 || got[0].(map[string]any)["completed_at"] != "2026-12-19T23:15:00" {
+		t.Fatalf("details of the 20th = %v", got)
+	}
+	if got := details("2026-12-19"); len(got) != 0 {
+		t.Fatalf("details of the 19th = %v", got)
+	}
+	if got := details("2026-12-13"); len(got) != 1 {
+		t.Fatalf("details of the 13th = %v", got)
 	}
 }
 
-func TestDetailsDateIsAMatchOfTheStoredText(t *testing.T) {
+func TestDetailsDateIsADay(t *testing.T) {
 	s := apitest.New(t)
 	user := s.AddPerson("Match", "Child")
 	task := s.InsertTask(apitest.Task{Name: "T", BasePoints: 1, DefaultDueTime: "10:00"})
@@ -279,11 +289,11 @@ func TestDetailsDateIsAMatchOfTheStoredText(t *testing.T) {
 	if got := details("2026-01-06").JSON()["tasks"].([]any); len(got) != 0 {
 		t.Fatalf("tasks = %v", got)
 	}
-	// strptime reads "2026-1-5" and "2026-01- 5", but the match is on the text as it was sent: nothing is found
+	// strptime reads "2026-1-5" and "2026-01- 5": the same day (Python matched the text and found nothing)
 	for _, date := range []string{"2026-1-5", "2026-01- 5"} {
 		r := details(date)
 		wantStatus(t, r, 200)
-		if got := r.JSON()["tasks"].([]any); len(got) != 0 {
+		if got := r.JSON()["tasks"].([]any); len(got) != 1 {
 			t.Fatalf("%q: tasks = %v", date, got)
 		}
 	}
@@ -304,5 +314,28 @@ func TestAnalyticsNeedALogin(t *testing.T) {
 	s := apitest.New(t)
 	for _, path := range []string{"/analytics/weekly", "/analytics/distribution", "/analytics/heatmap", "/analytics/summary", "/analytics/heatmap/details?user_id=1&date=2026-01-01"} {
 		wantStatus(t, s.Do("GET", path, nil), 401)
+	}
+}
+
+func TestTheHeatmapDaysAcrossTheSpringClockChange(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := apitest.New(t)
+	user := s.AddPerson("Spring", "Child")
+	task := s.InsertTask(apitest.Task{Name: "T", BasePoints: 1, DefaultDueTime: "10:00"})
+	s.Clock.Set(time.Date(2027, 4, 2, 12, 0, 0, 0, berlin))
+	completedAt(s, task, user, time.Date(2027, 3, 28, 22, 30, 0, 0, time.UTC)) // 00:30 on the 29th, summer time
+	completedAt(s, task, user, time.Date(2027, 3, 27, 23, 30, 0, 0, time.UTC)) // 00:30 on the 28th, winter time
+	heat := s.As(admin).Get("/analytics/heatmap?days=7").JSON()["users"].([]any)[0].(map[string]any)["days"].([]any)
+	var got []string
+	for _, d := range heat {
+		day := d.(map[string]any)
+		got = append(got, fmt.Sprintf("%s:%v", day["date"], day["count"]))
+	}
+	want := "[2027-03-27:0 2027-03-28:1 2027-03-29:1 2027-03-30:0 2027-03-31:0 2027-04-01:0 2027-04-02:0]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("heatmap = %v\nwant      %s", got, want)
 	}
 }

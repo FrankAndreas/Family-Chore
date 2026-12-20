@@ -1,7 +1,8 @@
 // Package analytics is the read-only statistics of the family dashboard (Python's routers/analytics.py).
 //
-// A day is the UTC day, as Python's datetime.now(timezone.utc).date(), and completions are grouped by SQLite's date()
-// of the stored text, as Python's func.date(...) does. The week is today and the six days before.
+// A day is the family's day: the date on the app's clock, which tells the family's time. Completions (stored as UTC
+// instants) are grouped by the date they have on that clock, in Go, since SQLite knows no other zones (Python grouped
+// by the UTC date). The week is today and the six days before.
 package analytics
 
 import (
@@ -21,6 +22,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
+	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
 )
 
 // Deps is what the routes need.
@@ -95,53 +97,89 @@ type HeatmapDayDetails struct {
 // leading space).
 var strptimeDate = regexp.MustCompile(`^(\d{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\d|0[1-9]|[1-9]| [1-9])$`)
 
-// validDay says whether datetime.strptime(s, "%Y-%m-%d") reads s.
-func validDay(s string) bool {
+// parseDay reads s as datetime.strptime(s, "%Y-%m-%d") does: false when it can't.
+func parseDay(s string) (y int, mo time.Month, d int, ok bool) {
 	m := strptimeDate.FindStringSubmatch(s)
 	if m == nil {
-		return false
+		return 0, 0, 0, false
 	}
-	y, _ := strconv.Atoi(m[1])
-	mo, _ := strconv.Atoi(m[2])
-	d, _ := strconv.Atoi(strings.TrimSpace(m[3]))
+	y, _ = strconv.Atoi(m[1])
+	month, _ := strconv.Atoi(m[2])
+	d, _ = strconv.Atoi(strings.TrimSpace(m[3]))
 	if y < 1 {
-		return false
+		return 0, 0, 0, false
 	}
-	t := time.Date(y, time.Month(mo), d, 0, 0, 0, 0, time.UTC)
-	return t.Day() == d && int(t.Month()) == mo
+	t := time.Date(y, time.Month(month), d, 0, 0, 0, 0, time.UTC)
+	return y, time.Month(month), d, t.Day() == d && int(t.Month()) == month
+}
+
+// days are the n family days that end with today, oldest first: their dates and the instant the first one starts.
+func days(now time.Time, n int) ([]string, time.Time) {
+	y, m, d := now.Date()
+	out := make([]string, 0, n)
+	for i := range n {
+		out = append(out, time.Date(y, m, d-(n-1)+i, 0, 0, 0, 0, now.Location()).Format(dayLayout))
+	}
+	return out, time.Date(y, m, d-(n-1), 0, 0, 0, 0, now.Location())
+}
+
+// completion is one completed task: by whom and on which family day.
+type completion struct {
+	userID   int64
+	nickname string
+	day      string
+}
+
+// completionsFrom are the completions on the family days from first's date on (first is that day's start, on the
+// family's clock).
+func completionsFrom(ctx context.Context, d *db.DB, first time.Time) ([]completion, error) {
+	// An hour early, in case a stored time lacks the fraction; the date check below is the boundary
+	since := stored.NullTime{V: stored.Time{Time: first.Add(-time.Hour)}, Valid: true}
+	rows, err := d.Q.CompletionsSince(ctx, since)
+	if err != nil {
+		return nil, err
+	}
+	firstDay := first.Format(dayLayout)
+	out := make([]completion, 0, len(rows))
+	for _, r := range rows {
+		if !r.CompletedAt.Valid {
+			continue
+		}
+		day := r.CompletedAt.V.Time.In(first.Location()).Format(dayLayout)
+		if day >= firstDay {
+			out = append(out, completion{r.UserID, r.Nickname, day})
+		}
+	}
+	return out, nil
 }
 
 // Register adds the routes.
 func Register(api huma.API, d Deps) {
 	tags := []string{"analytics"}
-	today := func() time.Time { return d.Clock.Now().UTC() }
 
 	auth.LoggedIn(api, d.Auth, huma.Operation{
 		OperationID: "get_weekly_activity", Method: http.MethodGet, Path: "/analytics/weekly", Tags: tags,
 		Summary: "Get Weekly Activity", Description: "Returns task completion counts for the last 7 days, grouped by user.",
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body []map[string]any }, error) {
-		sevenDaysAgo := today().AddDate(0, 0, -6)
-		results, err := d.DB.Q.CompletedPerDayAndPerson(ctx, sevenDaysAgo.Format(dayLayout))
+		week, first := days(d.Clock.Now(), 7)
+		results, err := completionsFrom(ctx, d.DB, first)
 		if err != nil {
 			return nil, err
 		}
 		// Initialize data structure for the last 7 days
 		dataMap := map[string]map[string]int64{}
-		var days []string
-		for i := range 7 {
-			day := sevenDaysAgo.AddDate(0, 0, i).Format(dayLayout)
+		for _, day := range week {
 			dataMap[day] = map[string]int64{}
-			days = append(days, day)
 		}
-		// Fill in the query results
+		// Count the completions per day and nickname
 		for _, r := range results {
-			if counts, ok := dataMap[r.Day]; ok {
-				counts[r.Nickname] = r.Cnt
+			if counts, ok := dataMap[r.day]; ok {
+				counts[r.nickname]++
 			}
 		}
 		// Format for frontend (the days are in order already)
 		out := make([]map[string]any, 0, 7)
-		for _, day := range days {
+		for _, day := range week {
 			entry := map[string]any{"date": day}
 			for nickname, n := range dataMap[day] {
 				entry[nickname] = n
@@ -174,22 +212,18 @@ func Register(api huma.API, d Deps) {
 	}, func(ctx context.Context, in *struct {
 		Days int64 `query:"days" default:"30" minimum:"7" maximum:"90" doc:"Number of days of history"`
 	}) (*struct{ Body HeatmapResponse }, error) {
-		start := today().AddDate(0, 0, -int(in.Days-1))
-		dateRange := make([]string, 0, in.Days)
-		for i := range int(in.Days) {
-			dateRange = append(dateRange, start.AddDate(0, 0, i).Format(dayLayout))
-		}
-		results, err := d.DB.Q.CompletedPerPersonAndDay(ctx, start.Format(dayLayout))
+		dateRange, first := days(d.Clock.Now(), int(in.Days))
+		results, err := completionsFrom(ctx, d.DB, first)
 		if err != nil {
 			return nil, err
 		}
-		// Index results by (user_id, date_str)
+		// Count by (user_id, date_str)
 		counts := map[int64]map[string]int64{}
 		for _, r := range results {
-			if counts[r.UserID] == nil {
-				counts[r.UserID] = map[string]int64{}
+			if counts[r.userID] == nil {
+				counts[r.userID] = map[string]int64{}
 			}
-			counts[r.UserID][r.Day] = r.Cnt
+			counts[r.userID][r.day]++
 		}
 		// Build response for every active user (the family hub lists them)
 		users, err := d.DB.Q.ActiveUsers(ctx)
@@ -212,18 +246,21 @@ func Register(api huma.API, d Deps) {
 		Summary:     "Get Analytics Summary",
 		Description: "Returns aggregated summary stats: total tasks this week, top performer, and streaks.",
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body Summary }, error) {
-		weekStart := today().AddDate(0, 0, -6).Format(dayLayout)
-		total, err := d.DB.Q.CompletedSince(ctx, weekStart)
+		_, first := days(d.Clock.Now(), 7)
+		results, err := completionsFrom(ctx, d.DB, first)
 		if err != nil {
 			return nil, err
 		}
-		perUser, err := d.DB.Q.CompletedPerNickname(ctx, weekStart)
-		if err != nil {
-			return nil, err
+		perNickname := map[string]int64{}
+		for _, r := range results {
+			perNickname[r.nickname]++
 		}
-		out := Summary{WeekTotalTasks: total, Streaks: []StreakInfo{}}
-		if len(perUser) > 0 {
-			out.TopPerformer = &TopPerformer{Nickname: perUser[0].Nickname, Count: perUser[0].Cnt}
+		out := Summary{WeekTotalTasks: int64(len(results)), Streaks: []StreakInfo{}}
+		// The most completions; on a tie the first nickname in alphabetical order
+		for nickname, n := range perNickname {
+			if top := out.TopPerformer; top == nil || n > top.Count || (n == top.Count && nickname < top.Nickname) {
+				out.TopPerformer = &TopPerformer{Nickname: nickname, Count: n}
+			}
 		}
 		// Streak leaderboard (all users, sorted desc)
 		users, err := d.DB.Q.ActiveUsersByStreak(ctx)
@@ -253,7 +290,8 @@ func Register(api huma.API, d Deps) {
 		if auth.User(ctx).ID != in.UserID && !auth.IsAdmin(ctx) {
 			return nil, apierr.New(http.StatusForbidden, "Not authorized", nil)
 		}
-		if !validDay(in.Date) {
+		y, mo, day, ok := parseDay(in.Date)
+		if !ok {
 			return nil, apierr.New(http.StatusBadRequest, "date must be in YYYY-MM-DD format", nil)
 		}
 		user, err := d.DB.Q.GetUser(ctx, in.UserID)
@@ -263,7 +301,13 @@ func Register(api huma.API, d Deps) {
 			}
 			return nil, err
 		}
-		rows, err := d.DB.Q.CompletedOnDay(ctx, q.CompletedOnDayParams{UserID: in.UserID, Day: in.Date})
+		// That family day, from its midnight to the next
+		loc := d.Clock.Now().Location()
+		rows, err := d.DB.Q.CompletedBetween(ctx, q.CompletedBetweenParams{
+			UserID: in.UserID,
+			From:   stored.NullTime{V: stored.Time{Time: time.Date(y, mo, day, 0, 0, 0, 0, loc)}, Valid: true},
+			Until:  stored.NullTime{V: stored.Time{Time: time.Date(y, mo, day+1, 0, 0, 0, 0, loc)}, Valid: true},
+		})
 		if err != nil {
 			return nil, err
 		}

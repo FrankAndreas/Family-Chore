@@ -65,7 +65,7 @@ after the first port ran it at 00:00 UTC). The app's day is the family's day: th
 `default_timezone`, so due dates, weekly days, streaks, the recurring cooldown and the reset record all take that date
 (Python's day was the UTC day, so its local-midnight job found the UTC date unchanged and never created anything: tasks
 only appeared at a restart or by the parent's "Daily reset" button). Times stored as instants (`completed_at`,
-transactions) stay UTC; the analytics still group by the UTC day; **07:00 push reminders** (people with
+transactions) stay UTC; the analytics group them by the family's date (in Go, since SQLite knows no time zones); **07:00 push reminders** (people with
 notifications on and a daily task still pending; Andreas: at midnight they reached everyone asleep); 02:00 backup. No library needed: a small loop computing the next run.
 
 **Logins.** The hub client from `github.com/frankandreas/family-hub/go@v0.2.0`, with this app's own rules ported with
@@ -134,6 +134,9 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
   not the UTC day: the day's tasks are created at local midnight, which Python's job never managed (see Scheduler).
   Back on Python, the stored reset date can be a day ahead of Python's UTC date for an hour or two after midnight;
   Python then only waits for its own date to catch up.
+- Analytics (week, heatmap, summary, a heatmap cell's tasks) count by the family's day, not the UTC day. A cell's date
+  is read as a day, so `2026-1-5` finds that day's tasks (Python matched the text and found none). On a tie the top
+  performer is the first nickname alphabetically.
 - Mails (daily reminder, approval requests, test mail; Resend) exist in Go only: Python has no mails, and answers 404 on
   `/notifications/mail/*`, which the Settings page shows as "not set up".
 - A push subscription is deleted only when the push service answers 404 or 410; Python deleted it after any push
