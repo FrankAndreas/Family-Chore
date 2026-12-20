@@ -60,7 +60,9 @@ cleanup (Python deleted) Go moves to its own numbered migrations — not part of
 not done today"; read `default_timezone` from system settings (default `Europe/Berlin`, created if missing). Time zone
 database embedded (`time/tzdata`). A broken step logs and continues where Python does.
 
-**Scheduler.** Three jobs in that time zone: 00:00 daily reset (the day's tasks); **07:00 push reminders** (people with
+**Scheduler.** Three jobs: the daily reset (the day's tasks) at **00:00 UTC**, because the app's day is the UTC day
+(Python's job ran at local midnight, when the UTC date hadn't changed yet, and so never created anything: tasks only
+appeared at a restart or by the parent's "Daily reset" button); in the `default_timezone`: **07:00 push reminders** (people with
 notifications on and a daily task still pending; Andreas: at midnight they reached everyone asleep); 02:00 backup. No library needed: a small loop computing the next run.
 
 **Logins.** The hub client from `github.com/frankandreas/family-hub/go@v0.2.0`, with this app's own rules ported with
@@ -125,7 +127,10 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - Strict JSON types (no `"5"` for 5, no `1` for true) — after checking the frontend never sends such values.
 - Odd bodies give 422 where Python gave 500/400; 422 texts differ (status and `detail` codes the same).
 - Stored photos are produced by libvips, not Pillow.
-- The daily reminder push goes out at 07:00, not with the midnight reset (Andreas). Tasks are still created at 00:00.
+- The daily reminder push goes out at 07:00 local, not with the reset (Andreas). The day's tasks are created by the
+  job at 00:00 UTC (01:00/02:00 in Zurich), which Python's local-midnight job never managed (see Scheduler).
+- A push subscription is deleted only when the push service answers 404 or 410; Python deleted it after any push
+  error, also a passing one.
 - Uploads: a request body that stalls is cut off after 2 minutes with 408; only the first `file` part of a form is
   used; `/uploads/` paths that are a folder or contain NUL give 404 (Python 500); served files carry no ETag.
 - Photo formats: HEIC is accepted (Python refused it); BMP, TIFF and other rare Pillow formats are refused.
