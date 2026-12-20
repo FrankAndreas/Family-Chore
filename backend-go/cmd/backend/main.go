@@ -106,8 +106,8 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	zone, err := startup.Run(context.Background(), conn, func(ctx context.Context) (int, error) {
-		return schedule.ResetIfNeeded(ctx, conn, clock.Real{}.Now())
+	zone, err := startup.Run(context.Background(), conn, func(ctx context.Context, loc *time.Location) (int, error) {
+		return schedule.ResetIfNeeded(ctx, conn, clock.Real{Loc: loc}.Now())
 	}, slog.Default())
 	if err != nil {
 		return err
@@ -122,12 +122,14 @@ func serve(args []string) error {
 	sender := startPush(settings, conn)
 	mail := startMail(settings)
 	stream := events.NewHub(events.DefaultBuffer)
+	// The app's clock tells the family's time: their day is the app's day
+	clk := clock.Real{Loc: zone}
 	handler := api.New(api.Deps{
-		DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups, Mail: mail,
+		DB: conn, Clock: clk, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups, Mail: mail,
 	})
-	// The jobs: the day's tasks at 00:00 UTC, the backup at 02:00 and the reminder at 07:00 in the family's time zone
+	// The jobs, in the family's time zone: the day's tasks at 00:00, the backup at 02:00 and the reminder at 07:00
 	scheduler := &jobs.Scheduler{
-		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups, Mail: mail, AppURL: settings.AppPublicURL}),
+		Loc: zone, Clock: clk, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clk, Push: sender, Backups: backups, Mail: mail, AppURL: settings.AppPublicURL}),
 	}
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	jobsDone := make(chan struct{})
@@ -135,7 +137,7 @@ func serve(args []string) error {
 		defer close(jobsDone)
 		scheduler.Run(jobsCtx)
 	}()
-	slog.Info("Scheduler started - daily reset runs at 00:00 UTC, backups at 02:00 and reminders at 07:00 in the timezone", "timezone", zone)
+	slog.Info("Scheduler started - daily reset at 00:00, backups at 02:00 and reminders at 07:00 in the timezone", "timezone", zone)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return serveUntil(ctx, handler, listener, stopWithin, stopHooks{

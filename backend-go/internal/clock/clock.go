@@ -11,11 +11,19 @@ type Clock interface {
 	Now() time.Time
 }
 
-// Real is the system clock.
-type Real struct{}
+// Real is the system clock, telling the time in Loc (the family's time zone; nil: the server's), so the app's day is
+// the family's day.
+type Real struct {
+	Loc *time.Location
+}
 
 // Now implements Clock.
-func (Real) Now() time.Time { return time.Now() }
+func (r Real) Now() time.Time {
+	if r.Loc == nil {
+		return time.Now()
+	}
+	return time.Now().In(r.Loc)
+}
 
 // Fixed is a clock a test sets and moves.
 type Fixed struct {

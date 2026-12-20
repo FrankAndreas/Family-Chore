@@ -33,8 +33,8 @@ func Update(u *State, today stored.Date) (int64, bool) {
 }
 
 // ResetExpired sets the streak to 0 for every person the hub lists who hasn't finished a task since yesterday (the day
-// before reference's UTC day): the midnight reset. It returns how many people it reset. The caller owns the transaction.
+// before reference's day, on reference's clock): the midnight reset. It returns how many people it reset. The caller owns the transaction.
 func ResetExpired(ctx context.Context, tx *db.Queries, reference time.Time) (int64, error) {
-	yesterday := stored.DateOf(reference).Time.AddDate(0, 0, -1)
+	yesterday := stored.DayOf(reference).Time.AddDate(0, 0, -1)
 	return tx.ResetExpiredStreaks(ctx, stored.NullDate{V: stored.Date{Time: yesterday}, Valid: true})
 }

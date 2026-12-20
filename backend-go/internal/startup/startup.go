@@ -28,11 +28,12 @@ var Roles = []q.CreateRoleParams{
 	{Name: "Child", MultiplierValue: 1.5},
 }
 
-// DailyReset generates the day's task instances if that was not done today and returns how many it made. Task 3
-// provides it; nil skips the step.
-type DailyReset func(ctx context.Context) (int, error)
+// DailyReset generates the day's task instances if that was not done on the family's day in loc, and returns how many
+// it made. nil skips the step.
+type DailyReset func(ctx context.Context, loc *time.Location) (int, error)
 
-// Run does the steps and returns the time zone the scheduler runs in. A step that breaks is logged and the start goes
+// Run does the steps and returns the family's time zone, which the scheduler and the app's clock run in (the daily
+// reset needs it too, so it is read first). A step that breaks is logged and the start goes
 // on, as Python's does; but a default_timezone that is no time zone stops the start (Python's scheduler crashed on it).
 func Run(ctx context.Context, d *db.DB, reset DailyReset, log *slog.Logger) (*time.Location, error) {
 	if log == nil {
@@ -40,17 +41,6 @@ func Run(ctx context.Context, d *db.DB, reset DailyReset, log *slog.Logger) (*ti
 	}
 	if err := SeedRoles(ctx, d, log); err != nil {
 		log.Error("Failed to seed data", "error", err)
-	}
-
-	// Smart daily reset: only generate if not already done today
-	if reset != nil {
-		if count, err := reset(ctx); err != nil {
-			log.Error("Failed to generate daily instances on startup", "error", err)
-		} else if count > 0 {
-			log.Info("Startup: Generated task instances for today", "count", count)
-		} else {
-			log.Info("Startup: Daily reset already performed today, skipping")
-		}
 	}
 
 	name, err := Timezone(ctx, d, log)
@@ -62,6 +52,17 @@ func Run(ctx context.Context, d *db.DB, reset DailyReset, log *slog.Logger) (*ti
 		return nil, fmt.Errorf("the system setting %s is %q: %w", timezoneKey, name, err)
 	}
 	log.Info("Configuring scheduler with timezone", "timezone", name)
+
+	// Smart daily reset: only generate if not already done today
+	if reset != nil {
+		if count, err := reset(ctx, loc); err != nil {
+			log.Error("Failed to generate daily instances on startup", "error", err)
+		} else if count > 0 {
+			log.Info("Startup: Generated task instances for today", "count", count)
+		} else {
+			log.Info("Startup: Daily reset already performed today, skipping")
+		}
+	}
 	return loc, nil
 }
 

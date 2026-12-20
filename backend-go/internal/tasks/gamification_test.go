@@ -174,3 +174,21 @@ func TestResetExpiredStreaks(t *testing.T) {
 		t.Fatalf("teen streak = %d", streak)
 	}
 }
+
+func TestATaskFinishedAfterMidnightCountsForTheFamilysDay(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := apitest.New(t)
+	_, _, child := setupTestUsers(s)
+	inst := s.InsertInstance(dailyTask(s, "Beds"), child, apitest.Today, "PENDING")
+	award(t, s, inst, time.Date(2026, 12, 20, 0, 30, 0, 0, berlin)) // 2026-12-19 23:30 UTC
+	if _, last := streakAndDate(t, s, child); last == nil || *last != "2026-12-20" {
+		t.Fatalf("last_task_date = %v, want 2026-12-20", last)
+	}
+	// completed_at stays the UTC instant
+	if n := s.Count("SELECT count(*) FROM task_instances WHERE id = ? AND completed_at = '2026-12-19 23:30:00.000000'", inst); n != 1 {
+		t.Error("completed_at is not the UTC instant 2026-12-19 23:30:00.000000")
+	}
+}

@@ -60,9 +60,12 @@ cleanup (Python deleted) Go moves to its own numbered migrations — not part of
 not done today"; read `default_timezone` from system settings (default `Europe/Berlin`, created if missing). Time zone
 database embedded (`time/tzdata`). A broken step logs and continues where Python does.
 
-**Scheduler.** Three jobs: the daily reset (the day's tasks) at **00:00 UTC**, because the app's day is the UTC day
-(Python's job ran at local midnight, when the UTC date hadn't changed yet, and so never created anything: tasks only
-appeared at a restart or by the parent's "Daily reset" button); in the `default_timezone`: **07:00 push reminders** (people with
+**Scheduler.** Three jobs, all in the `default_timezone`: the daily reset (the day's tasks) at **00:00** (Andreas,
+after the first port ran it at 00:00 UTC). The app's day is the family's day: the app's clock tells the time in
+`default_timezone`, so due dates, weekly days, streaks, the recurring cooldown and the reset record all take that date
+(Python's day was the UTC day, so its local-midnight job found the UTC date unchanged and never created anything: tasks
+only appeared at a restart or by the parent's "Daily reset" button). Times stored as instants (`completed_at`,
+transactions) stay UTC; the analytics still group by the UTC day; **07:00 push reminders** (people with
 notifications on and a daily task still pending; Andreas: at midnight they reached everyone asleep); 02:00 backup. No library needed: a small loop computing the next run.
 
 **Logins.** The hub client from `github.com/frankandreas/family-hub/go@v0.2.0`, with this app's own rules ported with
@@ -127,8 +130,10 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - Strict JSON types (no `"5"` for 5, no `1` for true) — after checking the frontend never sends such values.
 - Odd bodies give 422 where Python gave 500/400; 422 texts differ (status and `detail` codes the same).
 - Stored photos are produced by libvips, not Pillow.
-- The daily reminder push goes out at 07:00 local, not with the reset (Andreas). The day's tasks are created by the
-  job at 00:00 UTC (01:00/02:00 in Zurich), which Python's local-midnight job never managed (see Scheduler).
+- The daily reminder push goes out at 07:00 local, not with the reset (Andreas). The app's day is the family's day,
+  not the UTC day: the day's tasks are created at local midnight, which Python's job never managed (see Scheduler).
+  Back on Python, the stored reset date can be a day ahead of Python's UTC date for an hour or two after midnight;
+  Python then only waits for its own date to catch up.
 - Mails (daily reminder, approval requests, test mail; Resend) exist in Go only: Python has no mails, and answers 404 on
   `/notifications/mail/*`, which the Settings page shows as "not set up".
 - A push subscription is deleted only when the push service answers 404 or 410; Python deleted it after any push

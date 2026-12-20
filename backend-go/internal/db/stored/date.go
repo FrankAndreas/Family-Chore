@@ -17,6 +17,12 @@ type Date struct{ time.Time }
 // NullDate is a nullable DATE column.
 type NullDate = sql.Null[Date]
 
+// DayOf is the date t has on its own clock: the family's date for a time from the app's clock.
+func DayOf(t time.Time) Date {
+	y, m, d := t.Date()
+	return Date{time.Date(y, m, d, 0, 0, 0, 0, time.UTC)}
+}
+
 // DateOf is the UTC calendar day of t.
 func DateOf(t time.Time) Date {
 	y, m, d := t.UTC().Date()

@@ -19,10 +19,9 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
 )
 
-// Job is something that runs every day at Hour:Minute: on the family's clock, or UTC's when UTC is set.
+// Job is something that runs every day at Hour:Minute on the family's clock.
 type Job struct {
 	Name         string
-	UTC          bool
 	Hour, Minute int
 	Run          func(ctx context.Context) error
 }
@@ -49,29 +48,28 @@ const (
 // RetentionDays is how long the app keeps its backups.
 const RetentionDays = 7
 
-// Standard are the app's jobs: 00:00 UTC the daily reset (the app's day is the UTC day, so the reset has work when the
-// UTC date changes, not at the family's midnight), 02:00 the backup, 07:00 the reminder.
+// Standard are the app's jobs, on the family's clock: 00:00 the daily reset, 02:00 the backup, 07:00 the reminder.
 func Standard(d Deps) []Job {
 	return []Job{
-		{Name: DailyResetName, Hour: 0, UTC: true, Run: d.DailyReset},
+		{Name: DailyResetName, Hour: 0, Run: d.DailyReset},
 		{Name: BackupName, Hour: 2, Run: d.Backup},
 		{Name: ReminderName, Hour: 7, Run: d.Reminder},
 	}
 }
 
 // DailyReset makes the day's task instances (and ends the streaks of those who missed a day) if that was not done on
-// this UTC day. It runs at 00:00 UTC, not at local midnight. No push goes out with it (the reminder is the
+// the family's day. It runs at their midnight. No push goes out with it (the reminder is the
 // 07:00 job: at midnight a push reached everyone asleep).
 func (d Deps) DailyReset(ctx context.Context) error {
-	slog.Info("Daily reset (00:00 UTC): running...")
+	slog.Info("Daily reset: running...")
 	count, err := schedule.ResetIfNeeded(ctx, d.DB, d.Clock.Now())
 	if err != nil {
 		return fmt.Errorf("Daily reset failed: %w", err)
 	}
 	if count > 0 {
-		slog.Info("Daily reset (00:00 UTC): generated task instances", "count", count)
+		slog.Info("Daily reset: generated task instances", "count", count)
 	} else {
-		slog.Info("Daily reset (00:00 UTC): no new instances needed")
+		slog.Info("Daily reset: no new instances needed")
 	}
 	return nil
 }
