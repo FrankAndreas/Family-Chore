@@ -12,8 +12,9 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+    # The Go backend is ghcr.io/frankandreas/family-chore-backend-go:latest: README_DOCKER.md, "Trying the Go backend"
     image: ghcr.io/frankandreas/family-chore-backend:latest
-    container_name: chorespec-backend
+    container_name: ${CONTAINER_PREFIX:-chorespec}-backend
     user: "${PUID:-999}:${PGID:-999}"
     volumes:
       - ./data:/app/data          # SQLite database
@@ -32,9 +33,12 @@ services:
       - HUB_URL=${HUB_URL:-}
       - HUB_PUBLIC_URL=${HUB_PUBLIC_URL:-}
       - HUB_APP_KEY=${HUB_APP_KEY:-chores}
+      # The Go backend's soft memory cap (its garbage collector works harder near it); the Python one ignores it
+      - GOMEMLIMIT=64MiB
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000\")' || exit 1" ]
+      # Fits both backends: the Go image has "backend healthcheck" and no Python, the Python image the other way round
+      test: [ "CMD-SHELL", "backend healthcheck 2>/dev/null || python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")' 2>/dev/null || exit 1" ]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -45,7 +49,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     image: ghcr.io/frankandreas/family-chore-frontend:latest
-    container_name: chorespec-frontend
+    container_name: ${CONTAINER_PREFIX:-chorespec}-frontend
     ports:
       - "8080:8080"
     depends_on:
