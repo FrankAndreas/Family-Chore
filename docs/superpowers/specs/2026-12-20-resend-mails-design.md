@@ -100,8 +100,8 @@ The NAS runs Python today; mails arrive once it runs Go. The deploy comes later.
 - When the mail status is not configured (or the route is missing) the field and the test button are disabled with a note "Mails are not set up on
   this server" (de/en).
 - The description under "Enable notifications" stays: daily reminders and approval requests (push and mail).
-- Python answers have no `email_from_hub` and no mail status route: the page treats missing as false (Python: field
-  editable, mail part disabled — true, Python sends none).
+- Python answers have no `email_from_hub` and no mail status route: the page treats missing as false (Python: the
+  e-mail field and the mail part are both disabled, as Python sends no mails).
 
 ### Deploy notes (README_DOCKER.md)
 

@@ -90,7 +90,12 @@ language.
 4. In the family hub's **Einstellungen → Apps**, the chores tile has a "share e-mail" switch: with it on, the hub's
    address of each person is used here and shown read-only in Settings ("From the family hub"). Without it, everyone
    enters their own address in Settings.
-5. Check in Settings: **Send test mail** sends one to your own address. Settings says "Mails are not set up on this
+   **Careful:** switching "share e-mail" on replaces the addresses typed in chore. People without a confirmed address
+   in the hub lose theirs here (and switching it off again doesn't bring it back); confirm the addresses in the hub first.
+5. Mails go only to people with the notifications switch on (Settings → "Enable notifications") and an address.
+6. Apply the `.env` and `compose.yaml` changes with `sudo /volume1/docker/chorespec/nas-update.sh --force` (never
+   `docker compose up`, as in "Trying the Go backend").
+7. Check in Settings: **Send test mail** sends one to your own address (at most 5 a day). Settings says "Mails are not set up on this
    server" when the key or sender is missing (or the backend is Python).
 
 ---
