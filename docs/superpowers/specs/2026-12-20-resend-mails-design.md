@@ -89,8 +89,9 @@ The NAS runs Python today; mails arrive once it runs Go. The deploy comes later.
 - **Addresses are as fresh as the last hub refresh** (someone using the app; refresh every 60 s while in use). Overnight
   the 07:00 job uses what the last refresh brought: a changed or removed hub address reaches chore the next time anyone
   opens the app. Accepted (my call): refreshing without a login needs the per-app secret of approach 1.
-- **Test mail:** `POST /users/me/test-mail` sends a short test mail to the caller's address (400 with a clear detail
-  when mails aren't configured or the caller has no address; rate-limited like uploads). Settings gets a "Send test
+- **Test mail:** `POST /notifications/mail/test` sends a short test mail to the caller's saved address and waits for
+  Resend's answer: 200 when sent, 502 when Resend refuses it or can't be reached, 400 with a clear detail when mails
+  aren't configured or the caller has no address; 20 a minute like uploads and at most 5 a person a day (429). Settings gets a "Send test
   mail" button. (My call: job-tracking has one, and it is the only way to check Resend on the NAS.)
 - **Status:** `GET /notifications/mail/status` (logged in) answers `{"configured": bool}`; Python has no such route (404), which the page reads as not configured.
 
