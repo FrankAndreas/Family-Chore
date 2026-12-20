@@ -51,7 +51,11 @@ func run(args []string, stdout io.Writer) error {
 	case "serve":
 		return serve(args)
 	case "healthcheck":
-		return healthcheck("http://localhost:8000/")
+		url, err := healthcheckURL(args)
+		if err != nil {
+			return err
+		}
+		return healthcheck(url)
 	case "openapi":
 		return openapi(stdout)
 	case "backup":
@@ -230,6 +234,16 @@ func serveAddr(args []string) (string, error) {
 		return "", fmt.Errorf("--port %d is no port", *port)
 	}
 	return fmt.Sprintf(":%d", *port), nil
+}
+
+// healthcheckURL is the address the running server answers on: port 8000, or the one --port names (the same flag as
+// serve's, so a server started with --port is asked on its own port).
+func healthcheckURL(args []string) (string, error) {
+	addr, err := serveAddr(args)
+	if err != nil {
+		return "", err
+	}
+	return "http://localhost" + addr + "/", nil
 }
 
 // healthcheck exits 0 when the running server answers GET / (for the compose healthcheck, which the Python image

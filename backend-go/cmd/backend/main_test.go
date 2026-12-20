@@ -154,6 +154,18 @@ func TestServeAddr(t *testing.T) {
 	}
 }
 
+func TestHealthcheckFollowsThePort(t *testing.T) {
+	for args, want := range map[string]string{"": "http://localhost:8000/", "--port 9001": "http://localhost:9001/"} {
+		got, err := healthcheckURL(strings.Fields(args))
+		if err != nil || got != want {
+			t.Errorf("healthcheckURL(%q) = %q, %v; want %q", args, got, err, want)
+		}
+	}
+	if _, err := healthcheckURL([]string{"--port", "0"}); err == nil {
+		t.Error("healthcheckURL accepted port 0")
+	}
+}
+
 func TestHealthcheck(t *testing.T) {
 	ok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer ok.Close()
