@@ -92,15 +92,15 @@ The NAS runs Python today; mails arrive once it runs Go. The deploy comes later.
 - **Test mail:** `POST /users/me/test-mail` sends a short test mail to the caller's address (400 with a clear detail
   when mails aren't configured or the caller has no address; rate-limited like uploads). Settings gets a "Send test
   mail" button. (My call: job-tracking has one, and it is the only way to check Resend on the NAS.)
-- **Status:** the existing system/notifications status the Settings page reads gains `mail_configured: bool`.
+- **Status:** `GET /notifications/mail/status` (logged in) answers `{"configured": bool}`; Python has no such route (404), which the page reads as not configured.
 
 ### Frontend (Settings page)
 
 - The e-mail field is read-only with a note "From the family hub" when `email_from_hub`.
-- When `mail_configured` is false the field and the test button are disabled with a note "Mails are not set up on
+- When the mail status is not configured (or the route is missing) the field and the test button are disabled with a note "Mails are not set up on
   this server" (de/en).
 - The description under "Enable notifications" stays: daily reminders and approval requests (push and mail).
-- Python answers have no `email_from_hub` / `mail_configured`: the page treats missing as false (Python: field
+- Python answers have no `email_from_hub` and no mail status route: the page treats missing as false (Python: field
   editable, mail part disabled — true, Python sends none).
 
 ### Deploy notes (README_DOCKER.md)
