@@ -56,6 +56,9 @@ type Server struct {
 	Handler  http.Handler
 	// Backups makes the app's backups of this database, in a temporary folder.
 	Backups *backup.Manager
+	// Mail is the mailer the handler was built with: the one given by WithMail, else a guard whose delivery fails the
+	// test (a test never reaches Resend).
+	Mail *mailer.Mailer
 	// Uploads is the folder the photos are stored in (a temporary one, not made until a photo comes).
 	Uploads string
 }
@@ -69,7 +72,7 @@ func WithEvents(b events.Broker) Option { return func(d *api.Deps) { d.Events = 
 // WithPush sets the push sender.
 func WithPush(p push.Sender) Option { return func(d *api.Deps) { d.Push = p } }
 
-// WithMail sets the mailer (default: one made from the settings).
+// WithMail sets the mailer (default: one made from the settings whose delivery fails the test).
 func WithMail(m *mailer.Mailer) Option { return func(d *api.Deps) { d.Mail = m } }
 
 // WithBodyTime sets how long a request's body may take to arrive.
@@ -123,6 +126,14 @@ func New(t *testing.T, opts ...Option) *Server {
 		opt(&deps)
 	}
 	s.Settings = deps.Settings
+	if deps.Mail == nil {
+		deps.Mail = mailer.New(deps.Settings)
+		deps.Mail.Deliver = func(m mailer.Mail) error {
+			t.Errorf("a mail was sent (subject %q) by a test that gave no WithMail", m.Subject)
+			return nil
+		}
+	}
+	s.Mail = deps.Mail
 	s.Handler = api.New(deps)
 	return s
 }

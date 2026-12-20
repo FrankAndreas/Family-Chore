@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -82,12 +83,85 @@ func TestApprovalMailAfterCommit(t *testing.T) {
 	box := newMailbox()
 	s := apitest.New(t, apitest.WithMail(box.Mailer))
 	instance := approvalFamily(t, s)
-	// the transaction fails at its last write
-	s.Exec(`CREATE TRIGGER fail_status AFTER UPDATE OF status ON task_instances BEGIN SELECT RAISE(ABORT, 'no'); END`)
+	// The completion fails at COMMIT, after the admins' mails were collected: a deferred foreign key that the
+	// review notification's insert breaks
+	s.Exec(`CREATE TABLE nowhere (id INTEGER PRIMARY KEY)`)
+	s.Exec(`CREATE TABLE commit_guard (ref INTEGER REFERENCES nowhere(id) DEFERRABLE INITIALLY DEFERRED)`)
+	s.Exec(`CREATE TRIGGER guard AFTER INSERT ON notifications BEGIN INSERT INTO commit_guard VALUES (999); END`)
 	if r := s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil); r.Status == 200 {
 		t.Fatalf("the completion went through: %s", r.Body)
 	}
 	if got := box.sent(t); len(got) != 0 {
 		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestApprovalMailNotForAdminWithNotificationsOff(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	instance := approvalFamily(t, s)
+	dora := s.AddPerson("Dora", "Admin")
+	s.Exec("UPDATE users SET email = 'dora@example.org', notifications_enabled = 0 WHERE id = ?", dora)
+	wantStatus(t, s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil), 200)
+	got := box.sent(t)
+	if len(got) != 1 || got[0].To[0] != "anna@example.org" {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestApprovalMailInTheAdminsLanguage(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	instance := approvalFamily(t, s)
+	s.Exec("UPDATE users SET preferred_language = 'en' WHERE nickname = 'Anna'")
+	wantStatus(t, s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil), 200)
+	got := box.sent(t)
+	if len(got) != 1 || got[0].Subject != "Approval Required: Dishes" {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestApprovalMailHasTheLinkWhenTheAppURLIsSet(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer), apitest.WithSettings(config.Settings{
+		Testing: "True", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores", AppPublicURL: "https://chores.example.org"}))
+	instance := approvalFamily(t, s)
+	wantStatus(t, s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil), 200)
+	got := box.sent(t)
+	if len(got) != 1 || !strings.Contains(got[0].Text, "https://chores.example.org") ||
+		!strings.Contains(got[0].HTML, `href="https://chores.example.org`) {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+func TestApprovalMailWithoutTheLinkWhenNoAppURL(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	instance := approvalFamily(t, s)
+	wantStatus(t, s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil), 200)
+	if got := box.sent(t); len(got) != 1 || strings.Contains(got[0].Text, "http") {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+// A failed read for the mail never fails the completion
+func TestApprovalMailReadFailureDoesNotFailTheCompletion(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	instance := approvalFamily(t, s)
+	// the family language cannot be read
+	s.Exec(`ALTER TABLE system_settings RENAME TO system_settings_gone`)
+	wantStatus(t, s.As("Ben").Do("POST", fmt.Sprintf("/tasks/%d/complete", instance), nil), 200)
+	if got := box.sent(t); len(got) != 0 {
+		t.Fatalf("mails = %+v", got)
+	}
+}
+
+// Mails of tests go nowhere unless the test says so
+func TestNoLiveMailerWithoutWithMail(t *testing.T) {
+	s := apitest.New(t, apitest.WithSettings(config.Settings{
+		Testing: "True", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores", ResendAPIKey: "k", MailFrom: "c@example.org"}))
+	if s.Mail == nil || s.Mail.Deliver == nil {
+		t.Fatal("no guard mailer")
 	}
 }
