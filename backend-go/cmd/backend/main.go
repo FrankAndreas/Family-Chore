@@ -30,6 +30,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/jobs"
 	"github.com/frankandreas/family-chore/backend-go/internal/keys"
+	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
@@ -95,6 +96,10 @@ func serve(args []string) error {
 	// Python made the uploads folder at import
 	if err := os.MkdirAll(uploadsDir, 0o755); err != nil {
 		return err
+	}
+	// A crash during a photo's rename leaves a .part file
+	if err := photos.RemoveLeftovers(uploadsDir); err != nil {
+		slog.Warn("Could not remove leftovers in the uploads folder", "error", err)
 	}
 	backups, err := backup.New(settings.DBPath(), backupsDir)
 	if err != nil {

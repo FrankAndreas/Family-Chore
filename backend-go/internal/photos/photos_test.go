@@ -143,3 +143,37 @@ func TestPathStaysInsideTheFolder(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoveLeftoversDeletesOnlyPartFilesOnTheTopLevel(t *testing.T) {
+	dir := t.TempDir()
+	write := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	part := filepath.Join(dir, "0123456789abcdef0123456789abcdef.webp.part")
+	photo := filepath.Join(dir, "0123456789abcdef0123456789abcdef.webp")
+	deeper := filepath.Join(dir, "sub", "x.webp.part")
+	write(part)
+	write(photo)
+	write(deeper)
+	if err := photos.RemoveLeftovers(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(part); err == nil {
+		t.Error("the .part file is still there")
+	}
+	for _, kept := range []string{photo, deeper} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("%s was removed: %v", kept, err)
+		}
+	}
+	// A folder that is not there is fine
+	if err := photos.RemoveLeftovers(filepath.Join(dir, "none")); err != nil {
+		t.Errorf("missing folder: %v", err)
+	}
+}
