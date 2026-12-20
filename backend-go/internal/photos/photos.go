@@ -82,6 +82,25 @@ func Save(dir string, data []byte) (string, error) {
 	return name, nil
 }
 
+// RemoveLeftovers deletes the *.part files a crash during Save's rename left in dir (top level only). A folder that
+// isn't there is fine. Call it at start, before any request can be saving a photo.
+func RemoveLeftovers(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("photos: %w", err)
+	}
+	var errs []error
+	for _, e := range entries {
+		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".part") {
+			errs = append(errs, remove(filepath.Join(dir, e.Name())))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // Remove deletes a photo saved by Save; one that is gone is fine.
 func Remove(dir, name string) error { return remove(filepath.Join(dir, name)) }
 
