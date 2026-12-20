@@ -11,6 +11,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/backup"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
@@ -30,6 +31,8 @@ type Deps struct {
 	Clock   clock.Clock
 	Push    push.Sender
 	Backups *backup.Manager
+	// Mail sends the mails (nil: mails are off).
+	Mail *mailer.Mailer
 }
 
 // Names of the jobs.

@@ -16,6 +16,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
 	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
@@ -30,6 +31,8 @@ type Deps struct {
 	// Events broadcasts the live updates (nil: nobody listens), Push sends notifications (nil: push is off).
 	Events events.Broker
 	Push   push.Sender
+	// Mail sends the mails (nil: mails are off).
+	Mail *mailer.Mailer
 	// UploadsDir is where the photos are kept; Limiter is the upload rate limit (nil: none, TESTING=True).
 	UploadsDir string
 	Limiter    *ratelimit.Limiter

@@ -11,6 +11,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 )
 
@@ -22,6 +23,8 @@ type Deps struct {
 	// Push is the sender (nil: push is off); PublicKey is VAPID_PUBLIC_KEY, answered only while push is on.
 	Push      push.Sender
 	PublicKey string
+	// Mail sends the mails (nil: mails are off).
+	Mail *mailer.Mailer
 }
 
 // Notification is a notification as it is answered.
@@ -68,6 +71,23 @@ type PushSubscriptionCreate struct {
 // Register adds the routes.
 func Register(api huma.API, d Deps) {
 	tags := []string{"notifications"}
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "get_mail_status", Method: http.MethodGet, Path: "/notifications/mail/status", Tags: tags,
+		Summary: "Get Mail Status", Description: "Whether mails can be sent: the Resend key and the sender are set.",
+	}, func(ctx context.Context, _ *struct{}) (*struct {
+		Body struct {
+			Configured bool `json:"configured"`
+		}
+	}, error) {
+		out := &struct {
+			Body struct {
+				Configured bool `json:"configured"`
+			}
+		}{}
+		out.Body.Configured = d.Mail.Configured()
+		return out, nil
+	})
 
 	auth.LoggedIn(api, d.Auth, huma.Operation{
 		OperationID: "get_vapid_public_key", Method: http.MethodGet, Path: "/notifications/push/vapid-public-key", Tags: tags,

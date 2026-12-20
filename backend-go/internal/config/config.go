@@ -28,6 +28,14 @@ type Settings struct {
 	HubURL       string
 	HubPublicURL string
 	HubAppKey    string
+
+	// ResendAPIKey and MailFrom are RESEND_API_KEY and MAIL_FROM: mails go out through Resend when both are set.
+	ResendAPIKey string
+	MailFrom     string
+	// MailOutbox is MAIL_OUTBOX, a folder: mails are written there as files instead of being sent (tests, the e2e run).
+	MailOutbox string
+	// AppPublicURL is APP_PUBLIC_URL, the address the family opens the app at; without it mails carry no link.
+	AppPublicURL string
 }
 
 // ErrNotSQLite is Python's refusal of any other DATABASE_URL.
@@ -47,6 +55,10 @@ func Load() (Settings, error) {
 		HubURL:           get("HUB_URL", ""),
 		HubPublicURL:     get("HUB_PUBLIC_URL", ""),
 		HubAppKey:        get("HUB_APP_KEY", "chores"),
+		ResendAPIKey:     get("RESEND_API_KEY", ""),
+		MailFrom:         get("MAIL_FROM", ""),
+		MailOutbox:       get("MAIL_OUTBOX", ""),
+		AppPublicURL:     get("APP_PUBLIC_URL", ""),
 	}
 	if !strings.HasPrefix(s.DatabaseURL, "sqlite:///") {
 		return Settings{}, ErrNotSQLite
@@ -60,6 +72,11 @@ func get(name, def string) string {
 		return v
 	}
 	return def
+}
+
+// MailConfigured tells whether mails can go out: a sender, and a Resend key or an outbox folder.
+func (s Settings) MailConfigured() bool {
+	return s.MailFrom != "" && (s.ResendAPIKey != "" || s.MailOutbox != "")
 }
 
 // DBPath is the database file of DatabaseURL, relative to the working directory (/app in the image) unless absolute:
