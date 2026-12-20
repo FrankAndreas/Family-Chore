@@ -38,7 +38,9 @@ type UserPublic struct {
 type User struct {
 	UserPublic
 	Email *string `json:"email" nullable:"true"`
-	Theme string  `json:"theme"`
+	// EmailFromHub: the address comes from the family hub, so it can't be changed here
+	EmailFromHub bool   `json:"email_from_hub"`
+	Theme        string `json:"theme"`
 }
 
 func str(n sql.NullString) *string {
@@ -72,9 +74,9 @@ func PublicOf(u db.User, r q.Role) UserPublic {
 	return out
 }
 
-// UserOf is the person with their e-mail address and look.
-func UserOf(u db.User, r q.Role) User {
-	out := User{UserPublic: PublicOf(u, r), Theme: u.Theme.String, Email: str(u.Email)}
+// UserOf is the person with their e-mail address (and whether the hub gave it) and look.
+func UserOf(u db.User, r q.Role, emailFromHub bool) User {
+	out := User{UserPublic: PublicOf(u, r), Theme: u.Theme.String, Email: str(u.Email), EmailFromHub: emailFromHub}
 	if out.Theme == "" {
 		out.Theme = DefaultTheme
 	}

@@ -115,7 +115,7 @@ func Register(api huma.API, d Deps) {
 		Description: "Who is logged in (the family hub's login).",
 	}, func(ctx context.Context, _ *struct{}) (*struct{ Body schemas.User }, error) {
 		who := auth.Who(ctx)
-		return &struct{ Body schemas.User }{schemas.UserOf(who.User, who.Role)}, nil
+		return &struct{ Body schemas.User }{schemas.UserOf(who.User, who.Role, d.Auth.People.EmailFromHub(who.User.ID))}, nil
 	})
 
 	auth.LoggedIn(api, d.Auth, huma.Operation{
@@ -145,7 +145,7 @@ func Register(api huma.API, d Deps) {
 		}
 		out := make([]schemas.User, 0, len(rows))
 		for _, row := range rows {
-			out = append(out, schemas.UserOf(row.User, row.Role))
+			out = append(out, schemas.UserOf(row.User, row.Role, d.Auth.People.EmailFromHub(row.User.ID)))
 		}
 		return &struct{ Body []schemas.User }{out}, nil
 	})
@@ -164,7 +164,7 @@ func Register(api huma.API, d Deps) {
 		}
 		out := make([]schemas.User, 0, len(rows))
 		for _, row := range rows {
-			out = append(out, schemas.UserOf(row.User, row.Role))
+			out = append(out, schemas.UserOf(row.User, row.Role, d.Auth.People.EmailFromHub(row.User.ID)))
 		}
 		return &struct{ Body []schemas.User }{out}, nil
 	})
@@ -289,6 +289,11 @@ func emailOf(raw string) (string, error) {
 func (d Deps) update(ctx context.Context, userID int64, body UserUpdate) (*struct{ Body schemas.User }, error) {
 	current := auth.Who(ctx)
 	// The body is validated before the handler's own refusals (FastAPI)
+	// An address the hub gave is not changed here: the key is ignored
+	fromHub := d.Auth.People.EmailFromHub(userID)
+	if fromHub {
+		body.emailSet = false
+	}
 	var email sql.NullString
 	if body.emailSet && body.Email != nil {
 		address, err := emailOf(*body.Email)
@@ -347,7 +352,7 @@ func (d Deps) update(ctx context.Context, userID int64, body UserUpdate) (*struc
 			Nickname: user.Nickname, RoleID: user.RoleID, Email: user.Email,
 			NotificationsEnabled: user.NotificationsEnabled, ID: user.ID,
 		})
-		out = schemas.UserOf(user, role)
+		out = schemas.UserOf(user, role, fromHub)
 		return err
 	})
 	if err != nil {

@@ -156,7 +156,7 @@ func Register(api huma.API, d Deps) {
 			if err != nil {
 				return err
 			}
-			out = schemas.UserOf(row.User, row.Role)
+			out = schemas.UserOf(row.User, row.Role, d.Auth.People.EmailFromHub(row.User.ID))
 			return nil
 		})
 		if err != nil {
