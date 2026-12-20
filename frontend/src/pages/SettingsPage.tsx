@@ -11,6 +11,15 @@ import { ADMIN_ROLE_NAME } from '../constants';
 
 import { BUTTON, BUTTON_SECONDARY, FIELD_BASE, PAGE, PAGE_HEADER, PAGE_SUBTITLE, PAGE_TITLE, SECTION, SECTIONS } from '../ui';
 
+// The details the backend gives for a failed test mail, and the locale key of each (anything else: the generic text).
+const TEST_MAIL_DETAILS: Record<string, string> = {
+    'Mails are not set up on this server': 'settings.testMailErrors.notConfigured',
+    'You have no e-mail address': 'settings.testMailErrors.noAddress',
+    'The mail service refused the test mail': 'settings.testMailErrors.refused',
+    'The mail service could not be reached': 'settings.testMailErrors.unreachable',
+    'Too many test mails today': 'settings.testMailErrors.tooMany',
+};
+
 const SettingsPage: React.FC = () => {
     const { t } = useTranslation();
     const { currentUser } = useUser();
@@ -85,7 +94,8 @@ const SettingsPage: React.FC = () => {
             showToast(t('settings.testMailSent', 'Test mail sent'), 'success');
         } catch (err) {
             const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-            showToast(typeof detail === 'string' ? detail : t('settings.testMailError', 'Could not send the test mail.'), 'error');
+            const key = typeof detail === 'string' ? TEST_MAIL_DETAILS[detail] : undefined;
+            showToast(key ? t(key, detail as string) : t('settings.testMailError', 'Could not send the test mail.'), 'error');
         } finally {
             setIsSendingTestMail(false);
         }
@@ -139,6 +149,7 @@ const SettingsPage: React.FC = () => {
                             >
                                 {t('settings.sendTestMail', 'Send test mail')}
                             </button>
+                            <small className="block text-muted">{t('settings.testMailNote', 'Sent to your saved address.')}</small>
                         </div>
                     </div>
 

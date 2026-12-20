@@ -317,6 +317,14 @@
         "sendTestMail": "Test-Mail senden",
         "testMailSent": "Test-Mail gesendet",
         "testMailError": "Die Test-Mail konnte nicht gesendet werden.",
+        "testMailNote": "Geht an deine gespeicherte Adresse.",
+        "testMailErrors": {
+            "notConfigured": "Auf diesem Server sind keine E-Mails eingerichtet",
+            "noAddress": "Du hast keine E-Mail-Adresse",
+            "refused": "Der Mail-Dienst hat die Test-Mail abgelehnt",
+            "unreachable": "Der Mail-Dienst ist nicht erreichbar",
+            "tooMany": "Heute zu viele Test-Mails"
+        },
         "saveSettings": "Einstellungen speichern",
         "familyTheme": "Aussehen der Familienübersicht",
         "familyThemeFailed": "Das Aussehen der Familienübersicht konnte nicht gespeichert werden. Bitte nochmals versuchen."

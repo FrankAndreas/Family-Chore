@@ -196,6 +196,57 @@ describe('SettingsPage mail', () => {
         await waitFor(() => expect(showToast).toHaveBeenCalledWith('You have no e-mail address', 'error'));
     });
 
+    it.each([
+        ['Mails are not set up on this server', 'Mails are not set up on this server'],
+        ['You have no e-mail address', 'You have no e-mail address'],
+        ['The mail service refused the test mail', 'The mail service refused the test mail'],
+        ['The mail service could not be reached', 'The mail service could not be reached'],
+        ['Too many test mails today', 'Too many test mails today'],
+    ])('maps the detail "%s" to its English text', async (detail, text) => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.sendTestMail).mockRejectedValue({ response: { data: { detail } } });
+        await renderPage('en');
+        await waitFor(() => expect(testButton()).toBeEnabled());
+        fireEvent.click(testButton());
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(text, 'error'));
+    });
+
+    it.each([
+        ['Mails are not set up on this server', 'Auf diesem Server sind keine E-Mails eingerichtet'],
+        ['You have no e-mail address', 'Du hast keine E-Mail-Adresse'],
+        ['The mail service refused the test mail', 'Der Mail-Dienst hat die Test-Mail abgelehnt'],
+        ['The mail service could not be reached', 'Der Mail-Dienst ist nicht erreichbar'],
+        ['Too many test mails today', 'Heute zu viele Test-Mails'],
+    ])('maps the detail "%s" to German', async (detail, text) => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.sendTestMail).mockRejectedValue({ response: { data: { detail } } });
+        await renderPage('de');
+        await waitFor(() => expect(testButton()).toBeEnabled());
+        fireEvent.click(testButton());
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(text, 'error'));
+    });
+
+    it('falls back to the generic text for an unknown detail', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.sendTestMail).mockRejectedValue({ response: { data: { detail: 'Something odd at 10.0.0.1' } } });
+        await renderPage('en');
+        await waitFor(() => expect(testButton()).toBeEnabled());
+        fireEvent.click(testButton());
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('Could not send the test mail.', 'error'));
+    });
+
+    it('says the test goes to the saved address', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        await renderPage('en');
+        expect(screen.getByText('Sent to your saved address.')).toBeInTheDocument();
+    });
+
+    it('says the test goes to the saved address in German', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        await renderPage('de');
+        expect(screen.getByText('Geht an deine gespeicherte Adresse.')).toBeInTheDocument();
+    });
+
     it('omits the email from the saved body when it comes from the hub', async () => {
         vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
         vi.mocked(api.updateUser).mockResolvedValue({ data: {} } as never);
