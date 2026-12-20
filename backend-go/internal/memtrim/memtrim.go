@@ -1,6 +1,6 @@
-// Package memtrim gives memory back after a large upload. A painting's 9 MiB of text and 6 MiB of picture leave Go's heap
-// larger than the process needs, and glibc (SQLite's blob copy) keeps what it freed; neither returns it by itself on a
-// small machine, so a second after the last large request both are told to.
+// Package memtrim gives memory back after a photo upload. A task photo of up to 10 MiB, decoded and re-encoded by
+// libvips, leaves Go's heap and glibc's (libvips's and SQLite's) arenas larger than the process needs; neither returns
+// the memory by itself on a small machine, so a second after the last upload both are told to.
 package memtrim
 
 /*

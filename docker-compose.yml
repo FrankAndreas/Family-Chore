@@ -22,8 +22,10 @@ services:
       - ./backups:/app/backups    # the app's own nightly backups
     environment:
       - DATABASE_URL=sqlite:///./data/chorespec.db
-      # Keys left empty are auto-generated inside the container and are lost
-      # whenever it is recreated (e.g. on every update), so set them in .env.
+      # Keys left empty: the Python backend generates a pair inside the container
+      # and loses it whenever the container is recreated (e.g. on every update);
+      # the Go backend generates none, and push stays off. Either way, set them
+      # in .env (`backend generate-keys` prints a pair).
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_CLAIMS_EMAIL=${VAPID_CLAIMS_EMAIL:-mailto:admin@example.com}
