@@ -123,7 +123,7 @@ func serve(args []string) error {
 	handler := api.New(api.Deps{
 		DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups,
 	})
-	// The jobs: 00:00 the day's tasks, 02:00 the backup, 07:00 the reminder, in the family's time zone
+	// The jobs: the day's tasks at 00:00 UTC, the backup at 02:00 and the reminder at 07:00 in the family's time zone
 	scheduler := &jobs.Scheduler{
 		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups}),
 	}

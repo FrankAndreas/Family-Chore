@@ -34,7 +34,7 @@ func (j Job) NextRun(after time.Time, loc *time.Location) time.Time {
 	return Next(after, loc, j.Hour, j.Minute)
 }
 
-// Scheduler runs the jobs at their times at their times (in the zone Loc, or UTC for a UTC job), one at a time, in the order of their times.
+// Scheduler runs the jobs at their times (in the zone Loc, or UTC for a UTC job), one at a time, in the order of their times.
 type Scheduler struct {
 	Loc   *time.Location
 	Clock clock.Clock
