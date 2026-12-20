@@ -126,6 +126,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - Odd bodies give 422 where Python gave 500/400; 422 texts differ (status and `detail` codes the same).
 - Stored photos are produced by libvips, not Pillow.
 - The daily reminder push goes out at 07:00, not with the midnight reset (Andreas). Tasks are still created at 00:00.
+- Uploads: a request body that stalls is cut off after 2 minutes with 408; only the first `file` part of a form is
+  used; `/uploads/` paths that are a folder or contain NUL give 404 (Python 500); served files carry no ETag.
 - Photo formats: HEIC is accepted (Python refused it); BMP, TIFF and other rare Pillow formats are refused.
 - A hub colour `""` is stored as NULL (hub client v0.2.0).
 - Logins: a person the hub no longer lets in, hidden by a refresh during a request, gets 403 `no_access` for that
