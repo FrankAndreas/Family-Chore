@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
@@ -94,8 +95,10 @@ func TestSeedIsIdempotent(t *testing.T) {
 func TestStartRunsTheStepsInOrder(t *testing.T) {
 	d := open(t)
 	var rolesAtReset int
-	loc, err := startup.Run(context.Background(), d, func(ctx context.Context) (int, error) {
+	var zoneAtReset *time.Location
+	loc, err := startup.Run(context.Background(), d, func(ctx context.Context, zone *time.Location) (int, error) {
 		rolesAtReset = count(t, d, "roles")
+		zoneAtReset = zone
 		return 3, nil
 	}, quiet)
 	if err != nil {
@@ -104,8 +107,8 @@ func TestStartRunsTheStepsInOrder(t *testing.T) {
 	if rolesAtReset != 4 {
 		t.Errorf("the daily reset ran with %d roles seeded, want 4 (seed comes first)", rolesAtReset)
 	}
-	if loc.String() != "Europe/Berlin" {
-		t.Errorf("zone = %v, want Europe/Berlin", loc)
+	if loc.String() != "Europe/Berlin" || zoneAtReset != loc {
+		t.Errorf("zone = %v, at the reset %v; want Europe/Berlin for both", loc, zoneAtReset)
 	}
 	// The default is stored for the settings page, with Python's description
 	var value, desc string
@@ -148,7 +151,7 @@ func TestStartRefusesABrokenTimezone(t *testing.T) {
 
 func TestStartGoesOnWhenTheDailyResetFails(t *testing.T) {
 	d := open(t)
-	loc, err := startup.Run(context.Background(), d, func(context.Context) (int, error) {
+	loc, err := startup.Run(context.Background(), d, func(context.Context, *time.Location) (int, error) {
 		return 0, errors.New("boom")
 	}, quiet)
 	if err != nil || loc == nil {

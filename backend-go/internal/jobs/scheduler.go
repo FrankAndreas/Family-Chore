@@ -26,15 +26,12 @@ func Next(after time.Time, loc *time.Location, hour, minute int) time.Time {
 	return time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, loc)
 }
 
-// NextRun is the job's next run after the instant: on the clock of loc, or UTC's for a UTC job.
+// NextRun is the job's next run after the instant, on the clock of loc.
 func (j Job) NextRun(after time.Time, loc *time.Location) time.Time {
-	if j.UTC {
-		loc = time.UTC
-	}
 	return Next(after, loc, j.Hour, j.Minute)
 }
 
-// Scheduler runs the jobs at their times (in the zone Loc, or UTC for a UTC job), one at a time, in the order of their times.
+// Scheduler runs the jobs at their times (in the zone Loc), one at a time, in the order of their times.
 type Scheduler struct {
 	Loc   *time.Location
 	Clock clock.Clock

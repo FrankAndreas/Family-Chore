@@ -182,6 +182,7 @@ func ReviewInstance(ctx context.Context, tx *db.Queries, id int64, r Review, now
 // the person's totals, and for a recurring task finishes the other people's pending instances of it (Python's
 // gamification.award_points_for_task). The caller owns the transaction.
 func AwardPoints(ctx context.Context, tx *db.Queries, inst q.TaskInstance, now time.Time) (q.TaskInstance, error) {
+	today := stored.DayOf(now) // the family's day, before the time is stored as UTC
 	now = now.UTC()
 	task, err := tx.GetTask(ctx, inst.TaskID)
 	if err != nil {
@@ -195,7 +196,7 @@ func AwardPoints(ctx context.Context, tx *db.Queries, inst q.TaskInstance, now t
 
 	// 1. Streak
 	state := streaks.State{CurrentStreak: user.CurrentStreak, LastTaskDate: user.LastTaskDate}
-	streak, isFirst := streaks.Update(&state, stored.DateOf(now))
+	streak, isFirst := streaks.Update(&state, today)
 	// 2. Points (pure)
 	breakdown := points.Calculate(task.BasePoints, person.Role.MultiplierValue, streak, isFirst)
 	// 3. Persistence

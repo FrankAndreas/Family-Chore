@@ -386,16 +386,49 @@ func TestInstanceTimesAreStoredInPythonsFormat(t *testing.T) {
 	}
 }
 
-func TestTheDayIsTheUTCDayWhateverTheClocksZone(t *testing.T) {
-	// 01:30 in Berlin on Sunday is Saturday 23:30 UTC: Python generated for the UTC day
-	s := apitest.New(t)
-	s.InsertUser("Kim", "Child")
-	task := s.InsertTask(apitest.Task{Name: "Sat", BasePoints: 10, ScheduleType: "weekly", DefaultDueTime: "Saturday"})
-	berlin := time.FixedZone("CET", 3600)
+func TestTheDayIsTheFamilysDay(t *testing.T) {
+	// 00:30 on Sunday in Berlin is still Saturday in UTC: the family's Sunday counts
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
 	late := time.Date(2026, 12, 20, 0, 30, 0, 0, berlin) // 2026-12-19 23:30 UTC
-	task2, _ := s.DB.Q.GetTask(t.Context(), task)
-	if count, err := schedule.GenerateForTask(t.Context(), s.DB.Q, task2, late); err != nil || count != 1 {
-		t.Fatalf("count = %d, %v", count, err)
+	s := apitest.New(t)
+	kim := s.InsertUser("Kim", "Child")
+	sat := s.InsertTask(apitest.Task{Name: "Sat", BasePoints: 10, ScheduleType: "weekly", DefaultDueTime: "Saturday"})
+	sun := s.InsertTask(apitest.Task{Name: "Sun", BasePoints: 10, ScheduleType: "weekly", DefaultDueTime: "Sunday"})
+	s.InsertTask(apitest.Task{Name: "Beds", BasePoints: 10, ScheduleType: "daily", DefaultDueTime: "18:00"})
+	for id, want := range map[int64]int{sat: 0, sun: 1} {
+		task, _ := s.DB.Q.GetTask(t.Context(), id)
+		if count, err := schedule.GenerateForTask(t.Context(), s.DB.Q, task, late); err != nil || count != want {
+			t.Fatalf("%s: count = %d, %v; want %d", task.Name, count, err, want)
+		}
+	}
+	if got := schedule.StartOfDay(late).Format("2006-01-02 15:04:05"); got != "2026-12-20 00:00:00" {
+		t.Errorf("StartOfDay = %s", got)
+	}
+	// Yesterday's reset is not today's: the reset runs and records the family's date
+	if err := schedule.SetLastResetDate(t.Context(), s.DB.Q, time.Date(2026, 12, 19, 12, 0, 0, 0, berlin)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := schedule.ResetIfNeeded(t.Context(), s.DB, late); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Count("SELECT count(*) FROM task_instances WHERE due_time = '2026-12-20 18:00:00.000000'"); n != 1 {
+		t.Errorf("%d instances of the daily task due 2026-12-20 18:00, want 1", n)
+	}
+	if n := s.Count(`SELECT count(*) FROM system_settings WHERE "key" = 'last_daily_reset' AND value = '2026-12-20'`); n != 1 {
+		t.Error("last_daily_reset is not 2026-12-20")
+	}
+	// and a recurring task finished at 23:30 yesterday counts one day back, not none
+	rec := s.InsertTask(apitest.Task{Name: "Car", BasePoints: 10, ScheduleType: "recurring", DefaultDueTime: "any", MinDays: 1})
+	if _, err := s.DB.Conn.Exec(`INSERT INTO task_instances (task_id, user_id, status, due_time, completed_at)
+		VALUES (?, ?, 'COMPLETED', '2026-12-19 23:59:00.000000', '2026-12-19 22:30:00.000000')`, rec, kim); err != nil {
+		t.Fatal(err)
+	}
+	task, _ := s.DB.Q.GetTask(t.Context(), rec)
+	if count, err := schedule.GenerateForTask(t.Context(), s.DB.Q, task, late); err != nil || count != 1 {
+		t.Fatalf("recurring: count = %d, %v; want 1", count, err)
 	}
 }
 

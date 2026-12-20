@@ -236,3 +236,19 @@ func TestTheReferenceDayIsTheUTCDay(t *testing.T) {
 		t.Fatal("wrong people reset")
 	}
 }
+
+func TestYesterdayIsTheFamilysYesterday(t *testing.T) {
+	// 00:30 on Jan 2 in Berlin is Jan 1 in UTC: someone who last played Dec 31 missed Jan 1 and loses the streak
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := apitest.New(t)
+	child, teen := twoUsers(t, s)
+	if _, err := streaks.ResetExpired(t.Context(), s.DB.Q, time.Date(2025, 1, 2, 0, 30, 0, 0, berlin)); err != nil {
+		t.Fatal(err)
+	}
+	if streakOf(t, s, teen) != 0 || streakOf(t, s, child) != 5 {
+		t.Fatalf("streaks = %d, %d; want 0, 5", streakOf(t, s, teen), streakOf(t, s, child))
+	}
+}

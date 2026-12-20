@@ -280,8 +280,9 @@ ones you may notice:
   keys Python generated in its container), the backend starts with push off, and Settings shows that. Make new keys as in
   Installation step 3 and set them in `.env` to get push back.
 - **HEIC photos from iPhones work** (Python refused them), and photos are turned upright by their EXIF orientation.
-- **The day's tasks are made at 00:00 UTC** (01:00 or 02:00 in Zurich), the reminder push goes out at 07:00 in the
-  family's time zone, and the nightly backup in `backups/` runs at 02:00.
+- **The app's day is the family's day** (the time zone in Settings): the day's tasks are made at midnight, streaks
+  and weekly tasks follow that date, the reminder goes out at 07:00 and the nightly backup in `backups/` runs at 02:00.
+  Python counted the UTC day, so its tasks only appeared at 01:00 or 02:00 (in winter or summer) or at a restart.
 - **Mails through Resend** exist only in Go (see "Mails"); the backend's stop grace is 40 s in compose (`stop_grace_period`).
 - **Settings come from the environment only**: a `.env` file inside the image is not read (compose passes the variables).
 - **Memory**: about 45 MiB in `docker stats` at rest and 50-60 MiB after photo uploads (Python: about 121 and 199 MiB).
