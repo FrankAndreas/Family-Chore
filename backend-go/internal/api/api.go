@@ -21,6 +21,8 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/roles"
+	"github.com/frankandreas/family-chore/backend-go/internal/system"
+	"github.com/frankandreas/family-chore/backend-go/internal/tasks"
 	"github.com/frankandreas/family-chore/backend-go/internal/themes"
 	"github.com/frankandreas/family-chore/backend-go/internal/users"
 )
@@ -91,6 +93,8 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	})
 	roles.Register(s.api, roles.Deps{DB: deps.DB, Auth: deps.Auth})
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
+	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push})
+	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }

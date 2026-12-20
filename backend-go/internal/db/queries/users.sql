@@ -84,3 +84,23 @@ RETURNING id;
 -- name: InsertNotification :exec
 INSERT INTO notifications (user_id, type, title, message, read, created_at, data)
 VALUES (?, ?, ?, ?, 0, ?, ?);
+
+-- name: ActiveUsers :many
+SELECT * FROM users WHERE is_active = 1 ORDER BY id;
+
+-- name: ActiveUsersOfRole :many
+SELECT * FROM users WHERE is_active = 1 AND role_id = ? ORDER BY id;
+
+-- name: NotifiableAdmins :many
+SELECT users.* FROM users JOIN roles ON roles.id = users.role_id
+WHERE roles.name = 'Admin' AND users.is_active = 1 AND users.notifications_enabled = 1
+ORDER BY users.id;
+
+-- name: SetUserEarnings :exec
+UPDATE users
+SET current_streak = ?, last_task_date = ?, current_points = ?, lifetime_points = ?
+WHERE id = ?;
+
+-- name: ResetExpiredStreaks :execrows
+UPDATE users SET current_streak = 0
+WHERE is_active = 1 AND (last_task_date < ? OR last_task_date IS NULL) AND current_streak > 0;

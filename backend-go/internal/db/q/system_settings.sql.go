@@ -41,6 +41,25 @@ func (q *Queries) GetSystemSetting(ctx context.Context, key string) (SystemSetti
 	return i, err
 }
 
+const insertSystemSettingIfMissing = `-- name: InsertSystemSettingIfMissing :execrows
+INSERT INTO system_settings ("key", value, description) VALUES (?, ?, ?)
+ON CONFLICT ("key") DO NOTHING
+`
+
+type InsertSystemSettingIfMissingParams struct {
+	Key         string
+	Value       string
+	Description sql.NullString
+}
+
+func (q *Queries) InsertSystemSettingIfMissing(ctx context.Context, arg InsertSystemSettingIfMissingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, insertSystemSettingIfMissing, arg.Key, arg.Value, arg.Description)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setSystemSettingValue = `-- name: SetSystemSettingValue :exec
 UPDATE system_settings SET value = ? WHERE "key" = ?
 `

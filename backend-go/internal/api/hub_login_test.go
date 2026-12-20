@@ -16,6 +16,7 @@ import (
 	"github.com/frankandreas/family-hub/go/hub/fakehub"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/apitest"
+	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
 )
 
 // hubWorld is the hub_client fixture: a client that logs in through the (fake) hub, with TestAdmin a row from before
@@ -240,7 +241,22 @@ func TestRemovedPersonHiddenAndDeleted(t *testing.T) {
 }
 
 func TestRemovedPersonGetsNoDailyTasks(t *testing.T) {
-	t.Skip("generate_daily_instances comes with Task 3 (tasks and the daily schedule), which ports this test")
+	s := hubWorld(t)
+	s.Fake.Add("Lena", "CHILD")
+	me(s, "Lena")
+	s.Fake.RemoveAccess("Lena")
+	s.As(admin).Get("/users/")
+	s.InsertTask(apitest.Task{Name: "Tisch decken", Description: "Vor dem Essen", BasePoints: 10, ScheduleType: "daily", DefaultDueTime: "18:00"})
+	if _, err := schedule.GenerateDaily(t.Context(), s.DB.Q, s.Clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	lena := row(t, s, "Lena")
+	if n := count(t, s, "SELECT count(*) FROM task_instances WHERE user_id = ?", lena.ID); n != 0 {
+		t.Fatalf("Lena has %d instances", n)
+	}
+	if n := count(t, s, "SELECT count(*) FROM task_instances WHERE user_id = ?", row(t, s, admin).ID); n != 1 {
+		t.Fatalf("the admin has %d instances", n)
+	}
 }
 
 // From outside (through the Cloudflare tunnel) the Cloudflare Access login counts, passed on to the hub (2026-10-30)
@@ -350,7 +366,14 @@ func TestSomeoneUnknownOutsideGetsInOnceTheHubKnowsThem(t *testing.T) {
 }
 
 func TestChangesFromOutsideNeedTheHeaderForUploadsAndDeletesToo(t *testing.T) {
-	t.Skip("POST /tasks/{id}/upload-photo and DELETE /tasks/{id} come with Tasks 3 and 4; the every-route test covers them")
+	s := hubWorld(t)
+	// The upload route comes with Task 4: until it exists the path is unknown (404/405); from then on it must refuse
+	// without the header
+	upload := s.Do("POST", "/tasks/1/upload-photo", nil, outside(admin))
+	if upload.Status != 404 && upload.Status != 405 {
+		wantError(t, upload, 403, "csrf")
+	}
+	wantError(t, s.Do("DELETE", "/tasks/1", nil, outside(admin)), 403, "csrf")
 }
 
 func TestEventsAndUploadsNeedALoginFromOutside(t *testing.T) {
