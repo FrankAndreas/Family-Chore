@@ -148,6 +148,22 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
   leaves nothing half done.
 - An e-mail address typed with a punycode domain (`xn--…`) is stored as typed; Python stored its Unicode form. Both
   reach the same mailbox.
+- Found by the proof against Python (Task 7), all accepted:
+  - Photos are turned the right way up by their EXIF orientation; Python stored them unturned.
+  - Push messages wait 24 h (TTL 86400) for a phone that is offline; Python's TTL 0 dropped them.
+  - Event JSON keeps Go's key order and does not escape non-ASCII letters; the values are the same.
+  - 204 answers carry no `Content-Type`; there is no `Vary: Origin`, and a CORS preflight lists Go's methods.
+  - Whole numbers in decimal fields are written `1`, not `1.0`; JavaScript reads the same value.
+  - Trailing-slash redirects are the same 307 with the same `Location`, but with a short HTML body.
+  - `HEAD /` and `HEAD /events` answer 200 (Python 405).
+  - `/docs` and `/openapi.json` are Huma's; `/redoc` does not exist.
+  - A query parameter given twice: Go takes the first value, Python the last.
+  - `/uploads/..` and `/uploads/.` redirect (307) instead of 400 `Invalid filename`.
+  - E-mail edge cases differ: a domain label of 64 letters is accepted, a non-ASCII local part is refused.
+  - A database with tables but no `alembic_version` (and no `users`) is refused; Python migrated it.
+- Memory: the targets (≤ 20 MiB at rest, ≤ 40 MiB 30 s after uploads) are measured as the process's own
+  (anonymous) memory: 9.7 and 15.6–20.2 MiB. `docker stats` also counts the binary and the libvips/libheif
+  libraries mapped from files and shows about 45 MiB at rest and 53–57 MiB after (Python: 121 and 199 MiB).
 
 ## Left to the builder
 
