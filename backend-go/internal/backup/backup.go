@@ -12,8 +12,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
+
+// tempPrefix starts the name of the folder a backup is made in, beside its destination.
+const tempPrefix = ".chore-backup-"
 
 // Manager makes the app's own backups of the database file at DBPath in Dir.
 type Manager struct {
@@ -51,6 +55,7 @@ func (m *Manager) Create() (string, error) {
 	if _, err := os.Stat(m.DBPath); err != nil {
 		return "", fmt.Errorf("Database file not found: %s", m.DBPath)
 	}
+	m.removeLeftovers()
 	name := "chorespec_mvp_" + m.now().UTC().Format("20060102_150405") + ".db"
 	dest := filepath.Join(m.Dir, name)
 	if err := Backup(m.DBPath, dest, nil); err != nil {
@@ -87,6 +92,23 @@ func (m *Manager) Cleanup(retentionDays int) ([]string, error) {
 	return deleted, nil
 }
 
+// removeLeftovers deletes the temp folders (.chore-backup-*) a backup killed half way left in Dir. Only folders with
+// that exact prefix, only here.
+func (m *Manager) removeLeftovers() {
+	entries, err := os.ReadDir(m.Dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), tempPrefix) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(m.Dir, e.Name())); err != nil {
+			m.log().Error("Could not remove a leftover of a killed backup", "folder", e.Name(), "error", err)
+		}
+	}
+}
+
 // Backup writes a consistent copy of the database file at path to dest, or to out when dest is "-": SQLite's VACUUM
 // INTO, which reads one snapshot while the server may go on writing, then PRAGMA quick_check on the copy. The database
 // is opened read-only and must exist. The copy is made beside dest first, so dest is either the whole copy or
@@ -102,7 +124,7 @@ func Backup(path, dest string, out io.Writer) error {
 	if dest != "-" {
 		dir = filepath.Dir(dest)
 	}
-	tmp, err := os.MkdirTemp(dir, ".chore-backup-")
+	tmp, err := os.MkdirTemp(dir, tempPrefix)
 	if err != nil {
 		return fmt.Errorf("backup: %w", err)
 	}
