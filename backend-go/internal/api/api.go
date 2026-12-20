@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -19,7 +20,9 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
+	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
 	"github.com/frankandreas/family-chore/backend-go/internal/roles"
 	"github.com/frankandreas/family-chore/backend-go/internal/system"
 	"github.com/frankandreas/family-chore/backend-go/internal/tasks"
@@ -41,7 +44,14 @@ type Deps struct {
 	Events events.Broker
 	// Push sends notifications (nil: push is off).
 	Push push.Sender
+	// UploadsDir is the folder of the task photos (empty: "uploads", relative to the working directory).
+	UploadsDir string
+	// BodyTime is how long a request's body may take to arrive (0: 2 minutes).
+	BodyTime time.Duration
 }
+
+// DefaultBodyTime is long enough for a 10 MB photo over a slow phone connection, and no longer.
+const DefaultBodyTime = 2 * time.Minute
 
 type server struct {
 	Deps
@@ -74,9 +84,20 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.Auth == nil {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 	}
+	if deps.UploadsDir == "" {
+		deps.UploadsDir = "uploads"
+	}
+	if deps.BodyTime == 0 {
+		deps.BodyTime = DefaultBodyTime
+	}
+	// slowapi's "20/minute" per client for uploads; TESTING=True switches it off, as in Python
+	var limiter *ratelimit.Limiter
+	if deps.Settings.Testing != "True" {
+		limiter = ratelimit.New(20, time.Minute, deps.Clock.Now)
+	}
 	mux := http.NewServeMux()
 	s := &server{Deps: deps, api: jsonOnly{humago.New(exactRoot{mux}, newConfig())}}
-	s.api.UseMiddleware(auth.WithRequest, exactCase(s.api))
+	s.api.UseMiddleware(bodyDeadline(deps.BodyTime), auth.WithRequest, exactCase(s.api))
 
 	huma.Register(s.api, huma.Operation{
 		OperationID: "read_root",
@@ -93,10 +114,25 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	})
 	roles.Register(s.api, roles.Deps{DB: deps.DB, Auth: deps.Auth})
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
-	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push})
+	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push,
+		UploadsDir: deps.UploadsDir, Limiter: limiter})
+	photos.Register(s.api, photos.Deps{Auth: deps.Auth, Dir: deps.UploadsDir})
 	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
+}
+
+// bodyDeadline cuts off the reading of a request's body that takes longer than d (a client that stops sending, or
+// sends slower than a photo is worth). Only requests with a body: a deadline on a bodiless request would end a stream
+// such as /events when it passes.
+func bodyDeadline(d time.Duration) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		if r, w := humago.Unwrap(ctx); r.Body != nil && r.Body != http.NoBody {
+			// A writer without deadlines (tests' recorder) is fine: nothing slow there
+			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(d))
+		}
+		next(ctx)
+	}
 }
 
 // jsonOnly answers in JSON whatever the request accepts (FastAPI did): the plain-text format is only for the 500, which

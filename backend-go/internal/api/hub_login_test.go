@@ -367,17 +367,15 @@ func TestSomeoneUnknownOutsideGetsInOnceTheHubKnowsThem(t *testing.T) {
 
 func TestChangesFromOutsideNeedTheHeaderForUploadsAndDeletesToo(t *testing.T) {
 	s := hubWorld(t)
-	// The upload route comes with Task 4: until it exists the path is unknown (404/405); from then on it must refuse
-	// without the header
 	upload := s.Do("POST", "/tasks/1/upload-photo", nil, outside(admin))
-	if upload.Status != 404 && upload.Status != 405 {
-		wantError(t, upload, 403, "csrf")
-	}
+	wantError(t, upload, 403, "csrf")
 	wantError(t, s.Do("DELETE", "/tasks/1", nil, outside(admin)), 403, "csrf")
 }
 
 func TestEventsAndUploadsNeedALoginFromOutside(t *testing.T) {
-	t.Skip("GET /uploads/{filename} and GET /events come with Tasks 4 and 6; the every-route test covers them")
+	s := hubWorld(t)
+	wantStatus(t, s.Do("GET", "/uploads/x.jpg", nil, apitest.OutsideIP), 401)
+	// GET /events comes with Task 6; TestEventsNeedALogin and the every-route test cover it then
 }
 
 // App integration review 2026-11-07: someone who only opens this app never opens the hub, which renews a login. In its

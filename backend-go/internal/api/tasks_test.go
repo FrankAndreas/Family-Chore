@@ -169,10 +169,6 @@ func TestGetPendingTasks(t *testing.T) {
 	}
 }
 
-func TestUploadPhotoForbiddenForOtherUser(t *testing.T) {
-	t.Skip("POST /tasks/{id}/upload-photo comes with Task 4 (photos), which ports this test")
-}
-
 func TestPendingTasksDoNotShowTheAssigneesEmail(t *testing.T) {
 	// The family dashboard lists every pending task with its person, for any logged-in person (also a child): the
 	// person's e-mail address and look are not theirs to see

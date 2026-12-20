@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/frankandreas/family-hub/go/hub"
+	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
 	"github.com/frankandreas/family-chore/backend-go/internal/backup"
@@ -74,6 +75,10 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	// libvips, once, before the first photo
+	if err := pictures.Start(); err != nil {
+		return err
+	}
 	conn, err := db.Open(settings.DBPath())
 	if err != nil {
 		return err
@@ -98,7 +103,7 @@ func serve(args []string) error {
 		return err
 	}
 	defer listener.Close()
-	handler := api.New(api.Deps{DB: conn, Settings: settings, Hub: client})
+	handler := api.New(api.Deps{DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return serveUntil(ctx, handler, listener, stopWithin)
