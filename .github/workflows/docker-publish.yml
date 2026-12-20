@@ -275,6 +275,47 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The Go image is started before it is pushed, as the Python one is above: as 999:999 (the image's user) on a
+      # fresh data folder, with invented settings, until "backend healthcheck" answers. The build is the push step's
+      # (same cache), so the image tested is the one pushed.
+      - name: Build the Go backend image for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend-go
+          file: ./backend-go/Dockerfile
+          load: true
+          tags: family-chore-backend-go:smoke
+          cache-from: type=gha,scope=backend-go
+
+      - name: Smoke test the Go backend image
+        run: |
+          smoke=$(mktemp -d)
+          mkdir -p "$smoke/data" "$smoke/uploads" "$smoke/backups"
+          sudo chown -R 999:999 "$smoke"
+          docker run -d --name backend-go-smoke --user 999:999 \
+            -v "$smoke/data:/app/data" -v "$smoke/uploads:/app/uploads" -v "$smoke/backups:/app/backups" \
+            -e DATABASE_URL=sqlite:///./data/chorespec.db \
+            -e HUB_URL=http://hub.invalid:8086 -e HUB_PUBLIC_URL=https://home.invalid -e HUB_APP_KEY=chores \
+            family-chore-backend-go:smoke
+          SUCCESS=0
+          for attempt in $(seq 1 10); do
+            if docker exec backend-go-smoke backend healthcheck; then
+              SUCCESS=1
+              break
+            fi
+            echo "Waiting... (attempt $attempt/10)"
+            docker logs --tail 10 backend-go-smoke
+            sleep 3
+          done
+          if [ $SUCCESS -ne 1 ]; then
+            echo "Go smoke test FAILED."
+            docker logs backend-go-smoke
+            docker rm -f backend-go-smoke
+            exit 1
+          fi
+          echo "Go smoke test PASSED."
+          docker rm -f backend-go-smoke
+
       # The Go backend's image: the same names and tags as the Python one, under -backend-go (the NAS switches by the
       # image line, and back)
       - name: Build and push Backend (Go)
