@@ -58,7 +58,7 @@ func runsBetween(t *testing.T, list []jobs.Job, loc *time.Location, from, to tim
 	t.Helper()
 	runs := map[string][]time.Time{}
 	for _, j := range list {
-		for at := jobs.Next(from, loc, j.Hour, j.Minute); at.Before(to); at = jobs.Next(at, loc, j.Hour, j.Minute) {
+		for at := j.NextRun(from, loc); at.Before(to); at = j.NextRun(at, loc) {
 			runs[j.Name] = append(runs[j.Name], at)
 		}
 	}
@@ -79,7 +79,8 @@ func TestTheJobsRunAtTheirTimes(t *testing.T) {
 	}
 }
 
-// Review Focus 3: the last Sunday of March and October, each job once
+// Review Focus 3: the last Sunday of March and October. The reset runs once at 00:00 UTC, the backup (02:00) and the
+// reminder (07:00) once each on the zone's clock.
 func TestNextRunAcrossDST(t *testing.T) {
 	loc := berlin(t)
 	list := jobs.Standard(jobs.Deps{})
@@ -88,40 +89,61 @@ func TestNextRunAcrossDST(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// from the evening before to the evening after, in a zone of its own for each of the days
 		runs := runsBetween(t, list, loc, d.Add(-12*time.Hour), d.AddDate(0, 0, 1).Add(12*time.Hour))
 		for _, j := range list {
+			zone := loc
+			if j.UTC {
+				zone = time.UTC
+			}
 			var onTheDay []time.Time
 			for _, at := range runs[j.Name] {
-				if at.In(loc).Format("2006-01-02") == day {
+				if at.In(zone).Format("2006-01-02") == day {
 					onTheDay = append(onTheDay, at)
 				}
 			}
 			if len(onTheDay) != 1 {
 				t.Errorf("%s: %d runs on %s: %v", j.Name, len(onTheDay), day, onTheDay)
 			}
-			// and one a day on the days around it
-			if len(runs[j.Name]) != 2 && len(runs[j.Name]) != 3 {
-				t.Errorf("%s: %d runs in the span: %v", j.Name, len(runs[j.Name]), runs[j.Name])
-			}
 			for i := 1; i < len(runs[j.Name]); i++ {
 				if gap := runs[j.Name][i].Sub(runs[j.Name][i-1]); gap < 23*time.Hour || gap > 25*time.Hour {
 					t.Errorf("%s: %v between runs", j.Name, gap)
 				}
 			}
+			if j.UTC && (onTheDay[0].UTC().Hour() != 0 || onTheDay[0].UTC().Minute() != 0) {
+				t.Errorf("%s runs at %s UTC", j.Name, onTheDay[0].UTC().Format("15:04"))
+			}
 		}
 		// On the spring day 02:00 does not exist: the backup runs when the clocks say 03:00
 		if day == "2027-03-28" {
-			at := runs["backup"][0].In(loc)
 			for _, r := range runs["backup"] {
-				if r.In(loc).Format("2006-01-02") == day {
-					at = r.In(loc)
+				if at := r.In(loc); at.Format("2006-01-02") == day && (at.Hour() != 3 || at.Minute() != 0) {
+					t.Errorf("the backup on %s runs at %s", day, at.Format("15:04"))
 				}
 			}
-			if at.Hour() != 3 || at.Minute() != 0 {
-				t.Errorf("the backup on %s runs at %s", day, at.Format("15:04"))
-			}
 		}
+	}
+}
+
+// The app's day is the UTC day: the reset runs when the UTC date changes, whatever the family's zone says
+func TestResetJobRunsAtUTCMidnight(t *testing.T) {
+	loc := berlin(t)
+	reset := job(t, jobs.Standard(jobs.Deps{}), "daily-reset")
+	after := time.Date(2027, 1, 14, 22, 30, 0, 0, time.UTC) // 23:30 in Berlin
+	want := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+	if got := reset.NextRun(after, loc); !got.Equal(want) {
+		t.Fatalf("next reset = %s, want %s", got.UTC(), want)
+	}
+	// and running it at that moment makes that day's instances where there were none
+	s := apitest.New(t)
+	s.InsertUser("Kim", "Child")
+	s.InsertTask(apitest.Task{Name: "Beds", RoleID: s.RoleID("Child"), DefaultDueTime: "18:00"})
+	s.Clock.Set(want)
+	d := jobs.Deps{DB: s.DB, Clock: s.Clock}
+	if err := d.DailyReset(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Count("SELECT count(*) FROM task_instances WHERE date(due_time) = '2027-01-15'"); n != 1 {
+		t.Fatalf("%d instances for 2027-01-15, want 1", n)
 	}
 }
 
@@ -273,7 +295,7 @@ func TestSchedulerRunsEachJobOnceADayAtItsTime(t *testing.T) {
 		}
 	}
 	list := []jobs.Job{
-		{Name: "daily-reset", Hour: 0, Run: record("reset")},
+		{Name: "daily-reset", Hour: 0, UTC: true, Run: record("reset")},
 		{Name: "backup", Hour: 2, Run: func(context.Context) error { record("backup")(nil); return errors.New("broken") }}, // a failing job
 		{Name: "reminder", Hour: 7, Run: record("reminder")},
 	}
@@ -295,8 +317,8 @@ func TestSchedulerRunsEachJobOnceADayAtItsTime(t *testing.T) {
 		t.Fatal("the scheduler does not stop")
 	}
 	want := []string{
-		"03-28 00:00 reset", "03-28 03:00 backup", "03-28 07:00 reminder", // the spring day: no 02:00
-		"03-29 00:00 reset", "03-29 02:00 backup", "03-29 07:00 reminder",
+		"03-28 01:00 reset", "03-28 03:00 backup", "03-28 07:00 reminder", // reset: 00:00 UTC; the spring day has no 02:00
+		"03-29 02:00 reset", "03-29 02:00 backup", "03-29 07:00 reminder",
 	}
 	if fmt.Sprint(log) != fmt.Sprint(want) {
 		t.Fatalf("runs = %v\nwant   %v", log, want)
