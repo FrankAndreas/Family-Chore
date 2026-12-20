@@ -70,6 +70,17 @@ func TestAChildChangesOnlyTheirOwnProfile(t *testing.T) {
 	wantError(t, s.As(admin).Do("PUT", fmt.Sprintf("/users/%d", kim), map[string]any{"role_id": 9999}), 404, "Role not found")
 }
 
+func TestAnEmailWithAnUmlautDomainIsAccepted(t *testing.T) {
+	// email-validator takes a domain in Unicode letters and keeps it (lower case), as Python does
+	s := apitest.New(t)
+	kim := s.AddPerson("Kim", "Child")
+	res := s.As(admin).Do("PUT", fmt.Sprintf("/users/%d", kim), map[string]any{"email": "anna@Müller.de"})
+	wantStatus(t, res, 200)
+	if res.JSON()["email"] != "anna@müller.de" {
+		t.Fatalf("email = %v", res.JSON()["email"])
+	}
+}
+
 func TestAnEmailIsKeptAsPydanticKeepsIt(t *testing.T) {
 	s := apitest.New(t)
 	kim := s.AddPerson("Kim", "Child")
