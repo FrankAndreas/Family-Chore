@@ -138,7 +138,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	roles.Register(s.api, roles.Deps{DB: deps.DB, Auth: deps.Auth})
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
 	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push, Mail: deps.Mail,
-		UploadsDir: deps.UploadsDir, Limiter: limiter})
+		AppURL: deps.Settings.AppPublicURL, UploadsDir: deps.UploadsDir, Limiter: limiter})
 	rewards.Register(s.api, rewards.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	transactions.Register(s.api, transactions.Deps{DB: deps.DB, Auth: deps.Auth})
 	analytics.Register(s.api, analytics.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock})

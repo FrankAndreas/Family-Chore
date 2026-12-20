@@ -127,7 +127,7 @@ func serve(args []string) error {
 	})
 	// The jobs: the day's tasks at 00:00 UTC, the backup at 02:00 and the reminder at 07:00 in the family's time zone
 	scheduler := &jobs.Scheduler{
-		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups, Mail: mail}),
+		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups, Mail: mail, AppURL: settings.AppPublicURL}),
 	}
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	jobsDone := make(chan struct{})

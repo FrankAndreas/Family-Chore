@@ -17,6 +17,8 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
+	"github.com/frankandreas/family-chore/backend-go/internal/mails"
+	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
@@ -33,6 +35,8 @@ type Deps struct {
 	Push   push.Sender
 	// Mail sends the mails (nil: mails are off).
 	Mail *mailer.Mailer
+	// AppURL is the address the family opens the app at: the link in the mails (empty: no link).
+	AppURL string
 	// UploadsDir is where the photos are kept; Limiter is the upload rate limit (nil: none, TESTING=True).
 	UploadsDir string
 	Limiter    *ratelimit.Limiter
@@ -50,6 +54,9 @@ func (d Deps) pushTo(ctx context.Context, messages ...pushMessage) {
 }
 
 type pushMessage = push.Message
+
+// mailToSend is a mail collected in a transaction, queued after it commits.
+type mailToSend struct{ to, subject, text string }
 
 type pageParams struct {
 	Skip  int64 `query:"skip" default:"0"`
@@ -220,6 +227,7 @@ func Register(api huma.API, d Deps) {
 		slog.Info("Attempting to complete task instance", "instance", in.InstanceID, "user", me.ID)
 		var out schemas.TaskInstance
 		var pushes []pushMessage
+		var queued []mailToSend
 		var owner int64
 		err := d.DB.Tx(ctx, func(tx *db.Queries) error {
 			inst, err := tx.GetInstance(ctx, in.InstanceID)
@@ -277,7 +285,19 @@ func Register(api huma.API, d Deps) {
 				if err != nil {
 					return err
 				}
+				family, err := notifications.FamilyLanguage(ctx, tx)
+				if err != nil {
+					return err
+				}
+				child, err := tx.GetUser(ctx, done.UserID)
+				if err != nil {
+					return err
+				}
 				for _, a := range admins {
+					if d.Mail.Configured() && a.Email.Valid && a.Email.String != "" {
+						subject, text := mails.ApprovalNeeded(mails.Lang(a.PreferredLanguage, family), child.Nickname, task.Name, d.AppURL)
+						queued = append(queued, mailToSend{a.Email.String, subject, text})
+					}
 					pushes = append(pushes, pushMessage{User: a.ID, Title: "Approval Required: " + task.Name,
 						Body: "A photo for '" + task.Name + "' requires your approval."})
 				}
@@ -290,6 +310,9 @@ func Register(api huma.API, d Deps) {
 		}
 		slog.Info("Task completed successfully", "instance", in.InstanceID, "user", owner)
 		d.pushTo(ctx, pushes...)
+		for _, m := range queued {
+			d.Mail.Queue(m.to, m.subject, m.text, d.AppURL, "Approval")
+		}
 		// Real-time updates, and the notification event so the frontend refreshes its list
 		d.emit("task_completed", map[string]any{"instance_id": in.InstanceID, "user_id": owner})
 		d.emit("notification", map[string]any{"user_id": owner})
