@@ -23,6 +23,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/jobs"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
@@ -51,6 +52,8 @@ type Deps struct {
 	Events events.Broker
 	// Push sends notifications (nil: push is off).
 	Push push.Sender
+	// Mail sends the mails (nil: one is made from Settings).
+	Mail *mailer.Mailer
 	// Backups makes the app's backups, for POST /backups/run (nil: that route says it can't).
 	Backups *backup.Manager
 	// UploadsDir is the folder of the task photos (empty: "uploads", relative to the working directory).
@@ -93,6 +96,9 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.Auth == nil {
 		deps.Auth = auth.New(deps.DB, deps.Hub, nil)
 	}
+	if deps.Mail == nil {
+		deps.Mail = mailer.New(deps.Settings)
+	}
 	if deps.UploadsDir == "" {
 		deps.UploadsDir = "uploads"
 	}
@@ -131,7 +137,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	})
 	roles.Register(s.api, roles.Deps{DB: deps.DB, Auth: deps.Auth})
 	themes.Register(s.api, themes.Deps{DB: deps.DB, Auth: deps.Auth})
-	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push,
+	tasks.Register(s.api, tasks.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events, Push: deps.Push, Mail: deps.Mail,
 		UploadsDir: deps.UploadsDir, Limiter: limiter})
 	rewards.Register(s.api, rewards.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	transactions.Register(s.api, transactions.Deps{DB: deps.DB, Auth: deps.Auth})
@@ -139,7 +145,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	photos.Register(s.api, photos.Deps{Auth: deps.Auth, Dir: deps.UploadsDir})
 	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
 	notifications.Register(s.api, notifications.Deps{
-		DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Push: deps.Push, PublicKey: deps.Settings.VapidPublicKey,
+		DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Push: deps.Push, PublicKey: deps.Settings.VapidPublicKey, Mail: deps.Mail,
 	})
 	jobs.Register(s.api, jobs.RouteDeps{Auth: deps.Auth, Backups: deps.Backups})
 	events.Register(s.api, deps.Auth, hub)

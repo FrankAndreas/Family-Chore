@@ -1,6 +1,8 @@
 package notifications_test
 
 import (
+	"github.com/frankandreas/family-chore/backend-go/internal/config"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,5 +130,21 @@ func TestPendingDailyUsersAreThoseWithAPendingDailyTaskOfToday(t *testing.T) {
 	want := []int64{pending, twice}
 	if len(users) != 2 || users[0].ID != want[0] || users[1].ID != want[1] {
 		t.Fatalf("users = %d, want %v", len(users), want)
+	}
+}
+
+func TestMailStatus(t *testing.T) {
+	for name, tc := range map[string]struct {
+		settings config.Settings
+		want     string
+	}{
+		"configured": {config.Settings{Testing: "True", ResendAPIKey: "k", MailFrom: "c@example.org"}, `{"configured":true}`},
+		"not":        {config.Settings{Testing: "True"}, `{"configured":false}`},
+	} {
+		s := apitest.New(t, apitest.WithSettings(tc.settings))
+		r := s.As(apitest.Admin).Get("/notifications/mail/status")
+		if r.Status != 200 || !strings.Contains(strings.ReplaceAll(string(r.Body), " ", ""), tc.want) {
+			t.Errorf("%s: %d %s", name, r.Status, r.Body)
+		}
 	}
 }

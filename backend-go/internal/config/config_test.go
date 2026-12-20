@@ -95,3 +95,35 @@ func TestAllowedOrigins(t *testing.T) {
 		}
 	}
 }
+
+func TestMailConfigured(t *testing.T) {
+	for name, tc := range map[string]struct {
+		s    config.Settings
+		want bool
+	}{
+		"key and sender":    {config.Settings{ResendAPIKey: "k", MailFrom: "Chores <c@example.org>"}, true},
+		"sender only":       {config.Settings{MailFrom: "c@example.org"}, false},
+		"key only":          {config.Settings{ResendAPIKey: "k"}, false},
+		"outbox and sender": {config.Settings{MailOutbox: "/tmp/o", MailFrom: "c@example.org"}, true},
+		"outbox only":       {config.Settings{MailOutbox: "/tmp/o"}, false},
+	} {
+		if got := tc.s.MailConfigured(); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+func TestMailSettingsAreRead(t *testing.T) {
+	t.Setenv("RESEND_API_KEY", "re_x")
+	t.Setenv("MAIL_FROM", "c@example.org")
+	t.Setenv("MAIL_OUTBOX", "/tmp/out")
+	t.Setenv("APP_PUBLIC_URL", "https://chores.example.org")
+	s, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ResendAPIKey != "re_x" || s.MailFrom != "c@example.org" || s.MailOutbox != "/tmp/out" ||
+		s.AppPublicURL != "https://chores.example.org" {
+		t.Errorf("%+v", s)
+	}
+}

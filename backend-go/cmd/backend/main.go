@@ -30,6 +30,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
 	"github.com/frankandreas/family-chore/backend-go/internal/jobs"
 	"github.com/frankandreas/family-chore/backend-go/internal/keys"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
@@ -119,13 +120,14 @@ func serve(args []string) error {
 	}
 	defer listener.Close()
 	sender := startPush(settings, conn)
+	mail := startMail(settings)
 	stream := events.NewHub(events.DefaultBuffer)
 	handler := api.New(api.Deps{
-		DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups,
+		DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups, Mail: mail,
 	})
 	// The jobs: the day's tasks at 00:00 UTC, the backup at 02:00 and the reminder at 07:00 in the family's time zone
 	scheduler := &jobs.Scheduler{
-		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups}),
+		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups, Mail: mail}),
 	}
 	jobsCtx, stopJobs := context.WithCancel(context.Background())
 	jobsDone := make(chan struct{})
@@ -140,7 +142,7 @@ func serve(args []string) error {
 		// An open live stream would hold the stop up for its whole time: end them first
 		before: stream.Close,
 		// What goes on beside the requests (the pushes, a manual backup, the running job) gets the rest of the time
-		after: func(ctx context.Context) { waitForWork(ctx, stopJobs, jobsDone) },
+		after: func(ctx context.Context) { waitForWork(ctx, stopJobs, jobsDone); waitForMail(mail) },
 	})
 }
 
@@ -161,6 +163,29 @@ func waitForWork(ctx context.Context, stopJobs func(), jobsDone <-chan struct{})
 	if !background.Wait(left) {
 		slog.Warn("Background work (pushes, a backup) was still running at the stop and is cut off")
 	}
+}
+
+// mailWait is how long the stop waits for queued mails, after the requests and jobs are done.
+const mailWait = 25 * time.Second
+
+// waitForMail lets the mails queued so far go out, so a normal stop doesn't lose them, for at most mailWait.
+func waitForMail(mail *mailer.Mailer) {
+	ctx, cancel := context.WithTimeout(context.Background(), mailWait)
+	defer cancel()
+	if !mail.Wait(ctx) {
+		slog.Warn("Mails were still waiting at the stop and are lost")
+	}
+}
+
+// startMail makes the mailer from the settings and says once whether mails are on.
+func startMail(settings config.Settings) *mailer.Mailer {
+	mail := mailer.New(settings)
+	if mail.Configured() {
+		slog.Info("Mails are on")
+	} else {
+		slog.Info("Mails are off: RESEND_API_KEY or MAIL_FROM is not set")
+	}
+	return mail
 }
 
 // startPush makes the push sender from the VAPID keys. Push is off, with a line in the log, when no key is set or one

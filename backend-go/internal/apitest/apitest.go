@@ -24,6 +24,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
 )
@@ -67,6 +68,9 @@ func WithEvents(b events.Broker) Option { return func(d *api.Deps) { d.Events = 
 
 // WithPush sets the push sender.
 func WithPush(p push.Sender) Option { return func(d *api.Deps) { d.Push = p } }
+
+// WithMail sets the mailer (default: one made from the settings).
+func WithMail(m *mailer.Mailer) Option { return func(d *api.Deps) { d.Mail = m } }
 
 // WithBodyTime sets how long a request's body may take to arrive.
 func WithBodyTime(d time.Duration) Option { return func(deps *api.Deps) { deps.BodyTime = d } }
