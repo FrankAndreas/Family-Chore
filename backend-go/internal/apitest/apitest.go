@@ -15,6 +15,7 @@ import (
 
 	"github.com/frankandreas/family-hub/go/hub"
 	"github.com/frankandreas/family-hub/go/hub/fakehub"
+	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
 	"github.com/frankandreas/family-chore/backend-go/internal/auth"
@@ -51,6 +52,8 @@ type Server struct {
 	// Settings the handler was built with.
 	Settings config.Settings
 	Handler  http.Handler
+	// Uploads is the folder the photos are stored in (a temporary one, not made until a photo comes).
+	Uploads string
 }
 
 // Option changes what New builds, before the handler is made.
@@ -62,6 +65,9 @@ func WithEvents(b events.Broker) Option { return func(d *api.Deps) { d.Events = 
 // WithPush sets the push sender.
 func WithPush(p push.Sender) Option { return func(d *api.Deps) { d.Push = p } }
 
+// WithBodyTime sets how long a request's body may take to arrive.
+func WithBodyTime(d time.Duration) Option { return func(deps *api.Deps) { deps.BodyTime = d } }
+
 // WithSettings sets the settings (the default is a test's: TESTING True, a temporary database URL).
 func WithSettings(s config.Settings) Option { return func(d *api.Deps) { d.Settings = s } }
 
@@ -69,6 +75,9 @@ func WithSettings(s config.Settings) Option { return func(d *api.Deps) { d.Setti
 // parent Admin, and the clock at Today. The database closes with the test.
 func New(t *testing.T, opts ...Option) *Server {
 	t.Helper()
+	if err := pictures.Start(); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "test.db")
 	conn, err := db.Open(path)
 	if err != nil {
@@ -80,7 +89,7 @@ func New(t *testing.T, opts ...Option) *Server {
 	}
 	client := &hub.Client{DefaultAppKey: "chores"}
 	s := &Server{
-		t: t, DB: conn, Client: client, Clock: clock.NewFixed(Today),
+		t: t, DB: conn, Client: client, Clock: clock.NewFixed(Today), Uploads: filepath.Join(t.TempDir(), "uploads"),
 		Settings: config.Settings{
 			Testing: "True", DatabaseURL: "sqlite:///" + path, VapidClaimsEmail: "mailto:admin@example.com",
 			HubAppKey: "chores",
@@ -97,7 +106,7 @@ func New(t *testing.T, opts ...Option) *Server {
 		s.Auth.Forget()
 	})
 
-	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock, Auth: s.Auth}
+	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock, Auth: s.Auth, UploadsDir: s.Uploads}
 	for _, opt := range opts {
 		opt(&deps)
 	}

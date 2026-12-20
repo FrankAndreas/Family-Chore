@@ -11,3 +11,9 @@ require (
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	golang.org/x/text v0.45.0
 )
+
+require (
+	github.com/davidbyttow/govips/v2 v2.20.0 // indirect
+	golang.org/x/image v0.49.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+)

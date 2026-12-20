@@ -437,3 +437,17 @@ func (q *Queries) SetInstanceInReview(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, setInstanceInReview, id)
 	return err
 }
+
+const setInstancePhoto = `-- name: SetInstancePhoto :exec
+UPDATE task_instances SET completion_photo_url = ? WHERE id = ?
+`
+
+type SetInstancePhotoParams struct {
+	CompletionPhotoUrl sql.NullString
+	ID                 int64
+}
+
+func (q *Queries) SetInstancePhoto(ctx context.Context, arg SetInstancePhotoParams) error {
+	_, err := q.db.ExecContext(ctx, setInstancePhoto, arg.CompletionPhotoUrl, arg.ID)
+	return err
+}

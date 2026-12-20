@@ -63,3 +63,6 @@ WHERE task_id = ? AND id != ? AND status = 'PENDING';
 
 -- name: EarnTransactionOfInstance :one
 SELECT * FROM transactions WHERE reference_instance_id = ? ORDER BY id LIMIT 1;
+
+-- name: SetInstancePhoto :exec
+UPDATE task_instances SET completion_photo_url = ? WHERE id = ?;
