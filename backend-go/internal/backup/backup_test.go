@@ -280,3 +280,40 @@ func TestCleanupDeletesBackupsOlderThanRetention(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateRemovesLeftoversOfAKilledBackup(t *testing.T) {
+	path := newDB(t, "Leftover")
+	dir := filepath.Join(t.TempDir(), "backups")
+	m, err := backup.New(path, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(dir, ".chore-backup-123456")
+	if err := os.MkdirAll(stale, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stale, "chorespec.db"), []byte("half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Not ours: another prefix, and a plain file with ours
+	other := filepath.Join(dir, ".other-backup-1")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, ".chore-backup-file")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Create(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("the leftover folder is still there")
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Errorf("a folder with another name was removed: %v", err)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Errorf("a plain file was removed: %v", err)
+	}
+}
