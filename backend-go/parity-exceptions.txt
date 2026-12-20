@@ -1,0 +1,12 @@
+# Python tests without a Go test of the same name (scripts/test-parity.sh). Format:
+#   tests/<file>.py::<test> = <GoTestName>   the Go test has another name
+#   tests/<file>.py::<test> <reason>         there is no Go test, and why
+tests/unit/test_transaction_service.py::test_creates_earn_transaction = TestRecordEarnCreatesEarnTransaction
+tests/unit/test_transaction_service.py::test_creates_redeem_transaction = TestRecordRedeemCreatesRedeemTransaction
+tests/unit/test_transaction_service.py::test_creates_penalty_transaction = TestRecordPenaltyCreatesPenaltyTransaction
+tests/unit/test_transactions.py::test_apply_penalty_success = TestPenalizeSuccess
+tests/unit/test_transactions.py::test_apply_penalty_negative_balance = TestPenalizeNegativeBalance
+tests/unit/test_crud_system.py::test_update_user_language = TestUpdateUserLanguageNoneClearsPreference
+skip TestTheMigrationLeavesTheColourEmpty tests Python's Alembic migration to b2c3d4e5f6a7 and on; Go doesn't migrate (db.TestSchemaMatchesPython checks the schema)
+skip TestThemesMatchThePackage skips only when frontend/node_modules is not installed (it is, in the dev container and CI)
+skip TestConvertShrinksToAtMost1280Pixels skips only when libvips writes something else than a plain lossy WebP (it does not)
