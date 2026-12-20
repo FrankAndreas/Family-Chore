@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -285,19 +286,36 @@ func Register(api huma.API, d Deps) {
 				if err != nil {
 					return err
 				}
-				family, err := notifications.FamilyLanguage(ctx, tx)
-				if err != nil {
-					return err
+				// The mail is a courtesy: reading what it needs can never fail the completion
+				var mailTo []q.User
+				if d.Mail.Configured() {
+					for _, a := range admins {
+						if a.Email.Valid && a.Email.String != "" {
+							mailTo = append(mailTo, a)
+						}
+					}
 				}
-				child, err := tx.GetUser(ctx, done.UserID)
-				if err != nil {
-					return err
+				var family, childName string
+				if len(mailTo) > 0 {
+					var ferr, cerr error
+					family, ferr = notifications.FamilyLanguage(ctx, tx)
+					if ferr != nil {
+						slog.Warn("Could not read the family language for the approval mails", "kind", fmt.Sprintf("%T", ferr))
+						mailTo = nil
+					}
+					var child q.User
+					child, cerr = tx.GetUser(ctx, done.UserID)
+					if cerr != nil {
+						slog.Warn("Could not read the child for the approval mails", "kind", fmt.Sprintf("%T", cerr))
+						mailTo = nil
+					}
+					childName = child.Nickname
+				}
+				for _, a := range mailTo {
+					subject, text := mails.ApprovalNeeded(mails.Lang(a.PreferredLanguage, family), childName, task.Name, d.AppURL)
+					queued = append(queued, mailToSend{a.Email.String, subject, text})
 				}
 				for _, a := range admins {
-					if d.Mail.Configured() && a.Email.Valid && a.Email.String != "" {
-						subject, text := mails.ApprovalNeeded(mails.Lang(a.PreferredLanguage, family), child.Nickname, task.Name, d.AppURL)
-						queued = append(queued, mailToSend{a.Email.String, subject, text})
-					}
 					pushes = append(pushes, pushMessage{User: a.ID, Title: "Approval Required: " + task.Name,
 						Body: "A photo for '" + task.Name + "' requires your approval."})
 				}
