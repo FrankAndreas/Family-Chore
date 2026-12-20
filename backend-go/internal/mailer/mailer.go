@@ -52,6 +52,9 @@ type Mailer struct {
 	idle    chan struct{}
 	sending bool
 	written int
+
+	// deliver is held while one mail is on its way, so queued and immediate sends never overlap.
+	deliver sync.Mutex
 }
 
 type job struct {
@@ -86,6 +89,33 @@ func (m *Mailer) Queue(to, subject, text, link, kind string) {
 	}
 }
 
+// deliverOne sends one mail, after any other that is on its way.
+func (m *Mailer) deliverOne(mail Mail) error {
+	m.deliver.Lock()
+	defer m.deliver.Unlock()
+	return m.Deliver(mail)
+}
+
+// SendNow sends one mail and waits for the result (at most the client's timeout, plus the mails ahead of it). It
+// runs one at a time with the queue. A failure is logged by kind only and returned: Refused tells a status of
+// Resend from the rest. A nil or unconfigured mailer, or no address, is an error too.
+func (m *Mailer) SendNow(to, subject, text, link, kind string) error {
+	if !m.Configured() || to == "" {
+		return errors.New("mails are not set up")
+	}
+	err := m.deliverOne(Mail{m.settings.MailFrom, []string{to}, subject, text, htmlBody(text, link)})
+	if err != nil {
+		slog.Warn(kind+" mail failed", "error", errorKind(err))
+	}
+	return err
+}
+
+// Refused tells whether Resend answered with a status that is no success (and not that it could not be reached).
+func Refused(err error) bool {
+	var st Status
+	return errors.As(err, &st)
+}
+
 // run sends what waits, and ends when nothing does.
 func (m *Mailer) run() {
 	for {
@@ -99,7 +129,7 @@ func (m *Mailer) run() {
 		next := m.waiting[0]
 		m.waiting = m.waiting[1:]
 		m.mu.Unlock()
-		if err := m.Deliver(next.mail); err != nil {
+		if err := m.deliverOne(next.mail); err != nil {
 			// Whatever went wrong, nobody waits for it
 			slog.Warn(next.kind+" mail failed", "error", errorKind(err))
 		}
@@ -125,15 +155,15 @@ func (m *Mailer) Wait(ctx context.Context) bool {
 	}
 }
 
-// status is the status of an answer that is no success.
-type status int
+// Status is the status of an answer that is no success.
+type Status int
 
-func (e status) Error() string { return fmt.Sprintf("status %d", int(e)) }
+func (e Status) Error() string { return fmt.Sprintf("status %d", int(e)) }
 
 // errorKind says what went wrong without the error's text, which may have addresses in it: "status <n>", "timeout",
 // or the type of the innermost error.
 func errorKind(err error) string {
-	var st status
+	var st Status
 	var slow net.Error
 	switch {
 	case errors.As(err, &st):
@@ -168,7 +198,7 @@ func (m *Mailer) resend(mail Mail) error {
 	}
 	answer.Body.Close()
 	if answer.StatusCode < 200 || answer.StatusCode > 299 {
-		return status(answer.StatusCode)
+		return Status(answer.StatusCode)
 	}
 	return nil
 }

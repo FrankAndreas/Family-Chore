@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -18,6 +20,31 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
 )
+
+// testMailsPerDay is the cap on test mails per person and day (the app's UTC day), on top of the rate limit.
+const testMailsPerDay = 5
+
+// dailyCap counts test mails per person and day, in memory (a restart resets it).
+type dailyCap struct {
+	mu   sync.Mutex
+	day  string
+	sent map[int64]int
+}
+
+// allow counts one test mail of the person and says whether it is within the cap.
+func (c *dailyCap) allow(user int64, now time.Time) bool {
+	day := now.UTC().Format("2006-01-02")
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.day != day {
+		c.day, c.sent = day, map[int64]int{}
+	}
+	if c.sent[user] >= testMailsPerDay {
+		return false
+	}
+	c.sent[user]++
+	return true
+}
 
 // Deps is what the routes need.
 type Deps struct {
@@ -79,6 +106,7 @@ type PushSubscriptionCreate struct {
 // Register adds the routes.
 func Register(api huma.API, d Deps) {
 	tags := []string{"notifications"}
+	testMails := &dailyCap{}
 
 	auth.LoggedIn(api, d.Auth, huma.Operation{
 		OperationID: "get_mail_status", Method: http.MethodGet, Path: "/notifications/mail/status", Tags: tags,
@@ -99,8 +127,8 @@ func Register(api huma.API, d Deps) {
 
 	auth.LoggedIn(api, d.Auth, huma.Operation{
 		OperationID: "send_test_mail", Method: http.MethodPost, Path: "/notifications/mail/test", Tags: tags,
-		Summary: "Send Test Mail", DefaultStatus: http.StatusAccepted,
-		Description: "Send a test mail to the caller's own address (20 a minute per client).",
+		Summary:     "Send Test Mail",
+		Description: "Send a test mail to the caller's own address (20 a minute per client, 5 a day per person).",
 	}, func(ctx context.Context, _ *struct{}) (*struct {
 		Body struct {
 			Message string `json:"message"`
@@ -127,7 +155,17 @@ func Register(api huma.API, d Deps) {
 			family = ""
 		}
 		subject, text := mails.Test(mails.Lang(me.PreferredLanguage, family))
-		d.Mail.Queue(me.Email.String, subject, text, d.AppURL, "Test")
+		if !testMails.allow(me.ID, d.Clock.Now()) {
+			return nil, apierr.New(http.StatusTooManyRequests, "Too many test mails today", nil)
+		}
+		// The answer is the real result: this one mail is waited for (the mailer's timeout bounds it). Neither the
+		// address, the key nor Resend's answer is in the detail.
+		if err := d.Mail.SendNow(me.Email.String, subject, text, d.AppURL, "Test"); err != nil {
+			if mailer.Refused(err) {
+				return nil, apierr.New(http.StatusBadGateway, "The mail service refused the test mail", nil)
+			}
+			return nil, apierr.New(http.StatusBadGateway, "The mail service could not be reached", nil)
+		}
 		out := &struct {
 			Body struct {
 				Message string `json:"message"`
