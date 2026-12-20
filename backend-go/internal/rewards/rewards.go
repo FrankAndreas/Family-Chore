@@ -275,6 +275,15 @@ func RedeemSplit(ctx context.Context, tx *db.Queries, rewardID int64, contributi
 		points int64
 	}
 	var parts []part
+	// Each person's balance is checked against one part only: a person named twice would get two checks that each pass
+	// and a balance below zero
+	listed := make(map[int64]bool, len(contributions))
+	for _, c := range contributions {
+		if listed[c.UserID] {
+			return SplitRedemptionResponse{}, insufficient("User " + itoa(c.UserID) + " is listed more than once")
+		}
+		listed[c.UserID] = true
+	}
 	for _, c := range contributions {
 		if c.Points == 0 {
 			continue // Skip users with 0 contribution

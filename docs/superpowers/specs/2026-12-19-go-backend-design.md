@@ -148,6 +148,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - The daily reset, completing a task and redeeming a reward (with its notifications) each run in one transaction
   (Python committed in steps), so a failure
   leaves nothing half done.
+- A split redemption that names one person twice is refused (400 "User N is listed more than once"); Python checked
+  each part alone against the balance, so the person could end below zero. The page names everyone once.
 - An e-mail address typed with a punycode domain (`xn--…`) is stored as typed; Python stored its Unicode form. Both
   reach the same mailbox.
 - Found by the proof against Python (Task 7), all accepted:

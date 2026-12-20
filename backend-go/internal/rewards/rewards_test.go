@@ -244,6 +244,17 @@ func TestRedeemRewardSplitValidation(t *testing.T) {
 	}
 }
 
+func TestRedeemRewardSplitSamePersonTwice(t *testing.T) {
+	// The child (50 pts) named twice with 40 each would pass each check alone and end at -30
+	f := rewardSetup(t)
+	_, err := f.split(t, f.toy, rewards.Contribution{UserID: f.teen, Points: 20}, rewards.Contribution{UserID: f.child, Points: 40},
+		rewards.Contribution{UserID: f.child, Points: 40})
+	domain(t, err, http.StatusBadRequest, "is listed more than once")
+	if f.points(t, f.teen) != 1000 || f.points(t, f.child) != 50 {
+		t.Fatalf("points = %d, %d", f.points(t, f.teen), f.points(t, f.child))
+	}
+}
+
 func TestRedeemRewardSplitZeroContribution(t *testing.T) {
 	// 0 point contributions are ignored
 	f := rewardSetup(t)
