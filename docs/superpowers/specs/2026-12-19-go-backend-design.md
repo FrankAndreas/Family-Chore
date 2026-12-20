@@ -161,6 +161,7 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
   - `/uploads/..` and `/uploads/.` redirect (307) instead of 400 `Invalid filename`.
   - E-mail edge cases differ: a domain label of 64 letters is accepted, a non-ASCII local part is refused.
   - A database with tables but no `alembic_version` (and no `users`) is refused; Python migrated it.
+  - A JSON body over 1 MiB gets 413; Python had no limit. The page never sends one that large.
 - Memory: the targets (≤ 20 MiB at rest, ≤ 40 MiB 30 s after uploads) are measured as the process's own
   (anonymous) memory: 9.7 and 15.6–20.2 MiB. `docker stats` also counts the binary and the libvips/libheif
   libraries mapped from files and shows about 45 MiB at rest and 53–57 MiB after (Python: 121 and 199 MiB).

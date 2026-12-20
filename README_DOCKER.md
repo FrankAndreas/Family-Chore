@@ -204,7 +204,7 @@ cd /volume1/docker/chorespec
    both backends, as they share the file. Use the PUID:PGID from `.env`:
    ```bash
    sudo docker-compose stop backend
-   gzip -dc db-backups/<the backup from the message> | sudo docker run --rm -i -u <PUID>:<PGID> \
+   sudo gzip -dc db-backups/<the backup from the message> | sudo docker run --rm -i -u <PUID>:<PGID> \
        -v "$PWD/data:/app/data" -e DATABASE_URL=sqlite:///./data/chorespec.db \
        ghcr.io/frankandreas/family-chore-backend-go:latest restore -
    ```
