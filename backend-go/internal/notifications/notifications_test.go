@@ -2,6 +2,7 @@ package notifications_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -203,7 +204,7 @@ func TestTestMailGoesToCaller(t *testing.T) {
 	id := admin(t, s)
 	s.Exec("UPDATE users SET email = 'anna@example.org', preferred_language = 'en' WHERE id = ?", id)
 	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
-	if r.Status != 202 || r.JSON()["message"] != "Test mail sent" {
+	if r.Status != 200 || r.JSON()["message"] != "Test mail sent" {
 		t.Fatalf("answer = %d %s", r.Status, r.Body)
 	}
 	got := box.sent(t)
@@ -262,8 +263,10 @@ func TestTestMailRateLimited(t *testing.T) {
 		apitest.WithSettings(config.Settings{Testing: "False", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores"}))
 	id := admin(t, s)
 	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	// The first 5 go out; the daily cap answers the rest of the 20 the limiter allows
 	for i := 1; i <= 20; i++ {
-		if r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil); r.Status != 202 {
+		r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+		if want := map[bool]int{true: 200, false: 429}[i <= 5]; r.Status != want {
 			t.Fatalf("mail %d: %d %s", i, r.Status, r.Body)
 		}
 	}
@@ -271,7 +274,58 @@ func TestTestMailRateLimited(t *testing.T) {
 	if r.Status != 429 || r.JSON()["error"] != "Rate limit exceeded: 20 per 1 minute" {
 		t.Fatalf("answer = %d %s", r.Status, r.Body)
 	}
-	if got := box.sent(t); len(got) != 20 {
+	if got := box.sent(t); len(got) != 5 {
 		t.Fatalf("%d mails sent", len(got))
+	}
+}
+
+func TestTestMailRefusedByResend(t *testing.T) {
+	box := newMailbox()
+	box.Deliver = func(mailer.Mail) error { return mailer.Status(422) }
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 502 || r.Detail() != "The mail service refused the test mail" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+}
+
+func TestTestMailNotReachable(t *testing.T) {
+	box := newMailbox()
+	box.Deliver = func(mailer.Mail) error { return errors.New("Post https://api.resend.com: dial anna@example.org key k") }
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 502 || r.Detail() != "The mail service could not be reached" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+	if strings.Contains(string(r.Body), "anna@example.org") || strings.Contains(string(r.Body), "resend") {
+		t.Fatalf("answer leaks: %s", r.Body)
+	}
+}
+
+func TestTestMailDailyCap(t *testing.T) {
+	box := newMailbox()
+	s := apitest.New(t, apitest.WithMail(box.Mailer))
+	id := admin(t, s)
+	s.Exec("UPDATE users SET email = 'anna@example.org' WHERE id = ?", id)
+	for i := 1; i <= 5; i++ {
+		if r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil); r.Status != 200 {
+			t.Fatalf("mail %d: %d %s", i, r.Status, r.Body)
+		}
+	}
+	r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil)
+	if r.Status != 429 || r.Detail() != "Too many test mails today" {
+		t.Fatalf("answer = %d %s", r.Status, r.Body)
+	}
+	if got := box.sent(t); len(got) != 5 {
+		t.Fatalf("%d mails sent", len(got))
+	}
+	// The next day the person may send again
+	s.Clock.Set(apitest.Today.AddDate(0, 0, 1))
+	if r := s.As(apitest.Admin).Do("POST", "/notifications/mail/test", nil); r.Status != 200 {
+		t.Fatalf("next day: %d %s", r.Status, r.Body)
 	}
 }

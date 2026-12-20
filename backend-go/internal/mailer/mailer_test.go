@@ -241,3 +241,49 @@ func TestHTMLBodyEscapes(t *testing.T) {
 		t.Errorf("%+v\nwant %+v", got, want)
 	}
 }
+
+// A synchronous send never overlaps a queued one: one Resend call at a time
+func TestSendNowRunsOneAtATimeWithTheQueue(t *testing.T) {
+	m := mailer.New(config.Settings{ResendAPIKey: "k", MailFrom: "chores@example.org"})
+	var mu sync.Mutex
+	running, overlap, calls := 0, false, 0
+	m.Deliver = func(mailer.Mail) error {
+		mu.Lock()
+		running++
+		calls++
+		if running > 1 {
+			overlap = true
+		}
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		mu.Lock()
+		running--
+		mu.Unlock()
+		return nil
+	}
+	for range 3 {
+		m.Queue("a@example.org", "S", "T", "", "Test")
+	}
+	if err := m.SendNow("b@example.org", "S", "T", "", "Test"); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	m.Wait(ctx)
+	if overlap || calls != 4 {
+		t.Fatalf("overlap = %v, calls = %d", overlap, calls)
+	}
+}
+
+func TestSendNowReturnsTheFailure(t *testing.T) {
+	m := mailer.New(config.Settings{ResendAPIKey: "k", MailFrom: "chores@example.org"})
+	m.Deliver = func(mailer.Mail) error { return mailer.Status(422) }
+	err := m.SendNow("b@example.org", "S", "T", "", "Test")
+	if !mailer.Refused(err) {
+		t.Fatalf("err = %v", err)
+	}
+	m.Deliver = func(mailer.Mail) error { return errors.New("dial b@example.org") }
+	if err := m.SendNow("b@example.org", "S", "T", "", "Test"); err == nil || mailer.Refused(err) {
+		t.Fatalf("err = %v", err)
+	}
+}
