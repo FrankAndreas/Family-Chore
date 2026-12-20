@@ -126,7 +126,7 @@
 
 ### Task 6: Settings page and docs
 
-**Files:** Modify `frontend/src/pages/SettingsPage.tsx`, `frontend/src/locales/en.json`, `de.json`, `frontend/src/types.ts` (`email_from_hub?: boolean`), its tests if the page has any (`frontend/src/**/__tests__` or `*.test.tsx`), `README_DOCKER.md`, `.env.example`, `docker-compose.yml` (commented `RESEND_API_KEY`, `MAIL_FROM`, `APP_PUBLIC_URL`), `docs/superpowers/specs/2026-12-19-go-backend-design.md` (one line under Deliberate differences: mails exist in Go only).
+**Files:** Modify `frontend/src/pages/SettingsPage.tsx`, `frontend/src/locales/en.json`, `de.json`, `frontend/src/types.ts` (`email_from_hub?: boolean`), its tests if the page has any (`frontend/src/**/__tests__` or `*.test.tsx`), `README_DOCKER.md`, `.env.example`, `docker-compose.yml` (commented `RESEND_API_KEY`, `MAIL_FROM`, `APP_PUBLIC_URL`; `stop_grace_period: 30s` on the backend so queued mails are sent on a stop — also named in the README's NAS compose notes), `docs/superpowers/specs/2026-12-19-go-backend-design.md` (one line under Deliberate differences: mails exist in Go only).
 
 **Interfaces:** Consumes `GET /notifications/mail/status`, `POST /notifications/mail/test`, `email_from_hub`.
 
