@@ -15,7 +15,7 @@ require (
 
 require (
 	github.com/davidbyttow/govips/v2 v2.20.0 // indirect
-	github.com/golang-jwt/jwt/v5 v5.2.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.2.2 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/net v0.63.0 // indirect
