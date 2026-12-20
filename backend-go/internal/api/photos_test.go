@@ -5,6 +5,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -25,6 +26,7 @@ import (
 	"time"
 
 	"github.com/frankandreas/family-hub/go/hub/fakehub"
+	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/apitest"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
@@ -388,11 +390,12 @@ func TestUploadBodyThatStallsIsCutOff(t *testing.T) {
 	select {
 	case r := <-done:
 		if r.err != nil {
-			return // the connection was closed on the stalled client: also a cut off
+			t.Fatalf("the client got no answer: %v", r.err)
 		}
 		defer r.resp.Body.Close()
-		if r.resp.StatusCode != http.StatusRequestTimeout {
-			t.Fatalf("status = %d, want 408", r.resp.StatusCode)
+		got, _ := io.ReadAll(r.resp.Body)
+		if r.resp.StatusCode != http.StatusRequestTimeout || !strings.Contains(string(got), "Request body took too long to arrive") {
+			t.Fatalf("answer = %d %s, want 408 Request body took too long to arrive", r.resp.StatusCode, got)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("a body that stalls was waited for")
@@ -469,4 +472,61 @@ func TestUploadsPathTraversal(t *testing.T) {
 	// The symlink out of the folder is Python's "Invalid filename"
 	wantError(t, s.As(admin).Get("/uploads/link.webp"), 400, "Invalid filename")
 	wantError(t, s.As(admin).Get("/uploads/..%2Fsecret.txt"), 404, "Not Found")
+}
+
+func TestUploadIsStoredWhenTheClientHangsUpWhileItWaitsForLibvips(t *testing.T) {
+	// The whole photo has arrived and waits for its turn (one picture is converted at a time) when the phone goes out of
+	// range: Python stored it; writes finish when the client hangs up
+	s := apitest.New(t)
+	instance := uploadTask(s, adminID(t, s))
+	srv := httptest.NewServer(s.Handler)
+	defer srv.Close()
+
+	// Keep libvips' one slot busy with a big picture
+	var big bytes.Buffer
+	if err := png.Encode(&big, canvas(3500, 3500)); err != nil {
+		t.Fatal(err)
+	}
+	busy := make(chan struct{})
+	go func() {
+		defer close(busy)
+		pictures.Process(context.Background(), big.Bytes(), pictures.Options{
+			Formats: []pictures.Format{pictures.PNG}, MaxPixels: 64_000_000, Edge: 1280, ThumbEdge: 64,
+			Output: pictures.OutputWebP, Quality: 82, ThumbQuality: 50,
+		})
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	body, kind := form(t, "image/jpeg", jpegBytes(t, 30, 30))
+	ctx, hangUp := context.WithCancel(context.Background())
+	req, _ := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/tasks/%d/upload-photo", srv.URL, instance), body)
+	req.Header.Set("Content-Type", kind)
+	req.Header.Set("Authorization", "Bearer "+fakehub.Token(admin))
+	gone := make(chan struct{})
+	go func() {
+		defer close(gone)
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			resp.Body.Close()
+		}
+	}()
+	time.Sleep(60 * time.Millisecond) // the whole body is in, the picture waits for the slot
+	hangUp()
+	<-gone
+	<-busy
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var url *string
+		s.DB.Conn.QueryRow("SELECT completion_photo_url FROM task_instances WHERE id = ?", instance).Scan(&url)
+		if url != nil {
+			if _, err := os.Stat(filepath.Join(s.Uploads, strings.TrimPrefix(*url, "/uploads/"))); err != nil {
+				t.Fatalf("the row names a file that isn't there: %v", err)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the photo of a client that hung up was lost")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
