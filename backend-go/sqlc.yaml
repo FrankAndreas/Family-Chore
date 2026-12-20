@@ -14,3 +14,9 @@ sql:
           - db_type: DATETIME
             nullable: true
             go_type: {import: github.com/frankandreas/family-chore/backend-go/internal/db/stored, type: NullTime}
+          # Dates (a person's last task day) are stored as "YYYY-MM-DD", as SQLAlchemy writes them
+          - db_type: DATE
+            go_type: {import: github.com/frankandreas/family-chore/backend-go/internal/db/stored, type: Date}
+          - db_type: DATE
+            nullable: true
+            go_type: {import: github.com/frankandreas/family-chore/backend-go/internal/db/stored, type: NullDate}

@@ -50,6 +50,92 @@ func (q *Queries) ActiveUserByHubID(ctx context.Context, hubID sql.NullInt64) (A
 	return i, err
 }
 
+const activeUsers = `-- name: ActiveUsers :many
+SELECT id, role_id, nickname, current_points, lifetime_points, current_goal_reward_id, email, notifications_enabled, preferred_language, current_streak, last_task_date, hub_id, is_active, theme, color FROM users WHERE is_active = 1 ORDER BY id
+`
+
+func (q *Queries) ActiveUsers(ctx context.Context) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, activeUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoleID,
+			&i.Nickname,
+			&i.CurrentPoints,
+			&i.LifetimePoints,
+			&i.CurrentGoalRewardID,
+			&i.Email,
+			&i.NotificationsEnabled,
+			&i.PreferredLanguage,
+			&i.CurrentStreak,
+			&i.LastTaskDate,
+			&i.HubID,
+			&i.IsActive,
+			&i.Theme,
+			&i.Color,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const activeUsersOfRole = `-- name: ActiveUsersOfRole :many
+SELECT id, role_id, nickname, current_points, lifetime_points, current_goal_reward_id, email, notifications_enabled, preferred_language, current_streak, last_task_date, hub_id, is_active, theme, color FROM users WHERE is_active = 1 AND role_id = ? ORDER BY id
+`
+
+func (q *Queries) ActiveUsersOfRole(ctx context.Context, roleID int64) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, activeUsersOfRole, roleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoleID,
+			&i.Nickname,
+			&i.CurrentPoints,
+			&i.LifetimePoints,
+			&i.CurrentGoalRewardID,
+			&i.Email,
+			&i.NotificationsEnabled,
+			&i.PreferredLanguage,
+			&i.CurrentStreak,
+			&i.LastTaskDate,
+			&i.HubID,
+			&i.IsActive,
+			&i.Theme,
+			&i.Color,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const allUsers = `-- name: AllUsers :many
 SELECT id, role_id, nickname, current_points, lifetime_points, current_goal_reward_id, email, notifications_enabled, preferred_language, current_streak, last_task_date, hub_id, is_active, theme, color FROM users ORDER BY id
 `
@@ -447,6 +533,89 @@ func (q *Queries) ListRemovedUsers(ctx context.Context) ([]ListRemovedUsersRow, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const notifiableAdmins = `-- name: NotifiableAdmins :many
+SELECT users.id, users.role_id, users.nickname, users.current_points, users.lifetime_points, users.current_goal_reward_id, users.email, users.notifications_enabled, users.preferred_language, users.current_streak, users.last_task_date, users.hub_id, users.is_active, users.theme, users.color FROM users JOIN roles ON roles.id = users.role_id
+WHERE roles.name = 'Admin' AND users.is_active = 1 AND users.notifications_enabled = 1
+ORDER BY users.id
+`
+
+func (q *Queries) NotifiableAdmins(ctx context.Context) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, notifiableAdmins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.RoleID,
+			&i.Nickname,
+			&i.CurrentPoints,
+			&i.LifetimePoints,
+			&i.CurrentGoalRewardID,
+			&i.Email,
+			&i.NotificationsEnabled,
+			&i.PreferredLanguage,
+			&i.CurrentStreak,
+			&i.LastTaskDate,
+			&i.HubID,
+			&i.IsActive,
+			&i.Theme,
+			&i.Color,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resetExpiredStreaks = `-- name: ResetExpiredStreaks :execrows
+UPDATE users SET current_streak = 0
+WHERE is_active = 1 AND (last_task_date < ? OR last_task_date IS NULL) AND current_streak > 0
+`
+
+func (q *Queries) ResetExpiredStreaks(ctx context.Context, lastTaskDate stored.NullDate) (int64, error) {
+	result, err := q.db.ExecContext(ctx, resetExpiredStreaks, lastTaskDate)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setUserEarnings = `-- name: SetUserEarnings :exec
+UPDATE users
+SET current_streak = ?, last_task_date = ?, current_points = ?, lifetime_points = ?
+WHERE id = ?
+`
+
+type SetUserEarningsParams struct {
+	CurrentStreak  int64
+	LastTaskDate   stored.NullDate
+	CurrentPoints  int64
+	LifetimePoints int64
+	ID             int64
+}
+
+func (q *Queries) SetUserEarnings(ctx context.Context, arg SetUserEarningsParams) error {
+	_, err := q.db.ExecContext(ctx, setUserEarnings,
+		arg.CurrentStreak,
+		arg.LastTaskDate,
+		arg.CurrentPoints,
+		arg.LifetimePoints,
+		arg.ID,
+	)
+	return err
 }
 
 const setUserLanguage = `-- name: SetUserLanguage :exec

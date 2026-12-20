@@ -101,7 +101,7 @@ type User struct {
 	NotificationsEnabled sql.NullBool
 	PreferredLanguage    sql.NullString
 	CurrentStreak        int64
-	LastTaskDate         sql.NullTime
+	LastTaskDate         stored.NullDate
 	HubID                sql.NullInt64
 	IsActive             bool
 	Theme                sql.NullString

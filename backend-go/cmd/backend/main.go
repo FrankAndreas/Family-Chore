@@ -22,9 +22,11 @@ import (
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
 	"github.com/frankandreas/family-chore/backend-go/internal/backup"
+	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/keys"
+	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
 )
 
@@ -84,7 +86,9 @@ func serve(args []string) error {
 	if _, err := backup.New(settings.DBPath(), backupsDir); err != nil {
 		return err
 	}
-	if _, err := startup.Run(context.Background(), conn, nil, slog.Default()); err != nil {
+	if _, err := startup.Run(context.Background(), conn, func(ctx context.Context) (int, error) {
+		return schedule.ResetIfNeeded(ctx, conn, clock.Real{}.Now())
+	}, slog.Default()); err != nil {
 		return err
 	}
 	client := &hub.Client{DefaultAppKey: "chores"}

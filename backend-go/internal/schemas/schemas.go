@@ -66,7 +66,7 @@ func PublicOf(u db.User, r q.Role) UserPublic {
 		out.CurrentGoalRewardID = &u.CurrentGoalRewardID.Int64
 	}
 	if u.LastTaskDate.Valid {
-		day := u.LastTaskDate.Time.Format("2006-01-02")
+		day := u.LastTaskDate.V.String()
 		out.LastTaskDate = &day
 	}
 	return out
@@ -77,6 +77,64 @@ func UserOf(u db.User, r q.Role) User {
 	out := User{UserPublic: PublicOf(u, r), Theme: u.Theme.String, Email: str(u.Email)}
 	if out.Theme == "" {
 		out.Theme = DefaultTheme
+	}
+	return out
+}
+
+// Task is a chore template as it is answered.
+type Task struct {
+	Name                      string `json:"name"`
+	Description               string `json:"description"`
+	BasePoints                int64  `json:"base_points"`
+	AssignedRoleID            *int64 `json:"assigned_role_id" nullable:"true"`
+	ScheduleType              string `json:"schedule_type"`
+	DefaultDueTime            string `json:"default_due_time"`
+	RecurrenceMinDays         *int64 `json:"recurrence_min_days" nullable:"true"`
+	RecurrenceMaxDays         *int64 `json:"recurrence_max_days" nullable:"true"`
+	RequiresPhotoVerification bool   `json:"requires_photo_verification"`
+	ID                        int64  `json:"id"`
+}
+
+// TaskInstance is one person's turn at a task, with the task and the person's public part (never the e-mail address).
+type TaskInstance struct {
+	TaskID             int64       `json:"task_id"`
+	UserID             int64       `json:"user_id"`
+	DueTime            string      `json:"due_time" format:"date-time"`
+	Status             string      `json:"status"`
+	ID                 int64       `json:"id"`
+	CompletedAt        *string     `json:"completed_at" nullable:"true" format:"date-time"`
+	CompletionPhotoURL *string     `json:"completion_photo_url" nullable:"true"`
+	Task               *Task       `json:"task"`
+	User               *UserPublic `json:"user"`
+}
+
+func nullInt(n sql.NullInt64) *int64 {
+	if n.Valid {
+		return &n.Int64
+	}
+	return nil
+}
+
+// TaskOf is the task as it is answered.
+func TaskOf(t q.Task) Task {
+	return Task{
+		Name: t.Name, Description: t.Description, BasePoints: t.BasePoints, AssignedRoleID: nullInt(t.AssignedRoleID),
+		ScheduleType: t.ScheduleType, DefaultDueTime: t.DefaultDueTime, RecurrenceMinDays: nullInt(t.RecurrenceMinDays),
+		RecurrenceMaxDays: nullInt(t.RecurrenceMaxDays), RequiresPhotoVerification: t.RequiresPhotoVerification.Valid && t.RequiresPhotoVerification.Bool,
+		ID: t.ID,
+	}
+}
+
+// InstanceOf is the instance with its task and person.
+func InstanceOf(i q.TaskInstance, t q.Task, u db.User, r q.Role) TaskInstance {
+	task, user := TaskOf(t), PublicOf(u, r)
+	out := TaskInstance{
+		TaskID: i.TaskID, UserID: i.UserID, DueTime: i.DueTime.ISO(), Status: i.Status, ID: i.ID,
+		CompletionPhotoURL: str(i.CompletionPhotoUrl), Task: &task, User: &user,
+	}
+	if i.CompletedAt.Valid {
+		at := i.CompletedAt.V.ISO()
+		out.CompletedAt = &at
 	}
 	return out
 }
