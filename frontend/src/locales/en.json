@@ -317,6 +317,14 @@
         "sendTestMail": "Send test mail",
         "testMailSent": "Test mail sent",
         "testMailError": "Could not send the test mail.",
+        "testMailNote": "Sent to your saved address.",
+        "testMailErrors": {
+            "notConfigured": "Mails are not set up on this server",
+            "noAddress": "You have no e-mail address",
+            "refused": "The mail service refused the test mail",
+            "unreachable": "The mail service could not be reached",
+            "tooMany": "Too many test mails today"
+        },
         "saveSettings": "Save Settings",
         "familyTheme": "Family dashboard look",
         "familyThemeFailed": "Couldn't save the family dashboard look. Please try again."
