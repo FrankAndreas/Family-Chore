@@ -250,6 +250,42 @@ func (q *Queries) MarkNotificationRead(ctx context.Context, id int64) error {
 	return err
 }
 
+const pendingDailyTaskNames = `-- name: PendingDailyTaskNames :many
+SELECT tasks.name FROM task_instances
+JOIN tasks ON task_instances.task_id = tasks.id
+WHERE task_instances.user_id = ?1 AND task_instances.status = 'PENDING' AND task_instances.due_time >= ?2
+  AND tasks.schedule_type = 'daily'
+ORDER BY tasks.name
+`
+
+type PendingDailyTaskNamesParams struct {
+	UserID int64
+	Since  stored.Time
+}
+
+func (q *Queries) PendingDailyTaskNames(ctx context.Context, arg PendingDailyTaskNamesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, pendingDailyTaskNames, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setPushSubscriptionUser = `-- name: SetPushSubscriptionUser :exec
 UPDATE push_subscriptions SET user_id = ? WHERE id = ?
 `

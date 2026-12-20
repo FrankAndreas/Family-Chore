@@ -12,6 +12,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
 	"github.com/frankandreas/family-chore/backend-go/internal/db/stored"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
+	"github.com/frankandreas/family-chore/backend-go/internal/settings"
 )
 
 // Create writes a notification (unread, created now). data is the optional JSON text of the notification.
@@ -29,6 +30,21 @@ func Create(ctx context.Context, tx *db.Queries, user int64, typ, title, message
 // (a UTC day, as the rest of the app counts it). No e-mail address is needed.
 func PendingDailyUsers(ctx context.Context, d *db.DB, now time.Time) ([]q.User, error) {
 	return d.Q.UsersWithPendingDailyTasks(ctx, schedule.StartOfDay(now))
+}
+
+// PendingDailyTaskNames are the names of the person's daily tasks still PENDING and due today: the condition
+// PendingDailyUsers uses. Ordered by name; a name that two tasks share is listed twice.
+func PendingDailyTaskNames(ctx context.Context, d *db.DB, user int64, now time.Time) ([]string, error) {
+	return d.Q.PendingDailyTaskNames(ctx, q.PendingDailyTaskNamesParams{UserID: user, Since: schedule.StartOfDay(now)})
+}
+
+// FamilyLanguage is the family's default language (system setting default_language), "" when none is set.
+func FamilyLanguage(ctx context.Context, tx *db.Queries) (string, error) {
+	setting, found, err := settings.Get(ctx, tx, "default_language")
+	if err != nil || !found {
+		return "", err
+	}
+	return setting.Value, nil
 }
 
 // NotifiableAdmins are the active Admins with notifications on.

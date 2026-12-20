@@ -11,7 +11,9 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/backup"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
 	"github.com/frankandreas/family-chore/backend-go/internal/mailer"
+	"github.com/frankandreas/family-chore/backend-go/internal/mails"
 	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
@@ -33,6 +35,8 @@ type Deps struct {
 	Backups *backup.Manager
 	// Mail sends the mails (nil: mails are off).
 	Mail *mailer.Mailer
+	// AppURL is the address the family opens the app at: the link in the mails (empty: no link).
+	AppURL string
 }
 
 // Names of the jobs.
@@ -98,24 +102,56 @@ func RunBackup(m *backup.Manager) error {
 	return nil
 }
 
-// Reminder pushes "Your Daily Chores Await!" to every active person with notifications on who still has a daily task
-// PENDING at this moment. Without push it does nothing.
+// Reminder tells every active person with notifications on who still has a daily task PENDING at this moment: by
+// push ("Your Daily Chores Await!") when push is on, and by mail, with the tasks' names, when mails are on and the
+// person has an address. Push and mail do not depend on each other; the mails go out in the background.
 func (d Deps) Reminder(ctx context.Context) error {
-	if d.Push == nil || !d.Push.Enabled() {
-		slog.Info("Reminder: push is off, nobody is told")
+	pushOn := d.Push != nil && d.Push.Enabled()
+	if !pushOn && !d.Mail.Configured() {
+		slog.Info("Reminder: push and mail are off, nobody is told")
 		return nil
 	}
 	people, err := notifications.PendingDailyUsers(ctx, d.DB, d.Clock.Now())
 	if err != nil {
 		return fmt.Errorf("Reminder job failed: %w", err)
 	}
-	for _, person := range people {
-		// A failed push to one person doesn't keep the others from theirs
-		if err := d.Push.SendToUser(ctx, person.ID, "Your Daily Chores Await!",
-			"Hi "+person.Nickname+", you have uncompleted daily chores waiting for you."); err != nil {
-			slog.Error("Reminder: Failed to send push", "nickname", person.Nickname, "error", err)
+	if pushOn {
+		for _, person := range people {
+			// A failed push to one person doesn't keep the others from theirs
+			if err := d.Push.SendToUser(ctx, person.ID, "Your Daily Chores Await!",
+				"Hi "+person.Nickname+", you have uncompleted daily chores waiting for you."); err != nil {
+				slog.Error("Reminder: Failed to send push", "nickname", person.Nickname, "error", err)
+			}
 		}
+	}
+	if d.Mail.Configured() {
+		d.mailReminders(ctx, people)
 	}
 	slog.Info("Reminder: told people about their daily chores", "count", len(people))
 	return nil
+}
+
+// mailReminders queues the reminder mail for those of the people who have an address. A failure for one person is
+// logged (no address in it) and doesn't keep the others from theirs.
+func (d Deps) mailReminders(ctx context.Context, people []q.User) {
+	family, err := notifications.FamilyLanguage(ctx, d.DB.Q)
+	if err != nil {
+		slog.Error("Reminder: could not read the family language", "error", err)
+	}
+	now := d.Clock.Now()
+	for _, person := range people {
+		if !person.Email.Valid || person.Email.String == "" {
+			continue
+		}
+		tasks, err := notifications.PendingDailyTaskNames(ctx, d.DB, person.ID, now)
+		if err != nil {
+			slog.Error("Reminder: could not read the tasks for a mail", "nickname", person.Nickname, "error", err)
+			continue
+		}
+		if len(tasks) == 0 {
+			continue
+		}
+		subject, text := mails.Reminder(mails.Lang(person.PreferredLanguage, family), person.Nickname, tasks, d.AppURL)
+		d.Mail.Queue(person.Email.String, subject, text, d.AppURL, "Reminder")
+	}
 }

@@ -41,3 +41,10 @@ WHERE users.is_active = 1 AND users.notifications_enabled = 1
   AND task_instances.status = 'PENDING' AND task_instances.due_time >= sqlc.arg(since)
   AND tasks.schedule_type = 'daily'
 ORDER BY users.id;
+
+-- name: PendingDailyTaskNames :many
+SELECT tasks.name FROM task_instances
+JOIN tasks ON task_instances.task_id = tasks.id
+WHERE task_instances.user_id = ?1 AND task_instances.status = 'PENDING' AND task_instances.due_time >= sqlc.arg(since)
+  AND tasks.schedule_type = 'daily'
+ORDER BY tasks.name;

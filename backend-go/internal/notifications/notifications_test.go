@@ -148,3 +148,19 @@ func TestMailStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestPendingDailyTaskNamesAreTheOpenDailyOnesByName(t *testing.T) {
+	s := apitest.New(t)
+	ben := s.InsertUser("Ben", "Child")
+	role := s.RoleID("Child")
+	for _, c := range []struct{ name, kind, status string }{
+		{"Zebra", "daily", "PENDING"}, {"Dishes", "daily", "PENDING"}, {"Done", "daily", "COMPLETED"}, {"Weekly", "recurring", "PENDING"},
+	} {
+		task := s.InsertTask(apitest.Task{Name: c.name, ScheduleType: c.kind, RoleID: role, DefaultDueTime: "18:00"})
+		s.InsertInstance(task, ben, apitest.Today, c.status)
+	}
+	got, err := notifications.PendingDailyTaskNames(t.Context(), s.DB, ben, apitest.Today)
+	if err != nil || strings.Join(got, ",") != "Dishes,Zebra" {
+		t.Fatalf("names = %v, %v", got, err)
+	}
+}
