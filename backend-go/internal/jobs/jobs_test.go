@@ -102,7 +102,7 @@ func TestNextRunAcrossDST(t *testing.T) {
 				}
 			}
 			if len(onTheDay) != 1 {
-				t.Errorf("%s: %d runs on %s: %v", j.Name, len(onTheDay), day, onTheDay)
+				t.Fatalf("%s: %d runs on %s: %v", j.Name, len(onTheDay), day, onTheDay)
 			}
 			for i := 1; i < len(runs[j.Name]); i++ {
 				if gap := runs[j.Name][i].Sub(runs[j.Name][i-1]); gap < 23*time.Hour || gap > 25*time.Hour {

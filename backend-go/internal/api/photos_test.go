@@ -559,3 +559,59 @@ func TestUploadLimitDoesNotCountARequestWithoutAFile(t *testing.T) {
 	}
 	wantStatus(t, upload(t, s, instance, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)), 429)
 }
+
+// afterEOF runs hook once, when the reader is read to its end.
+type afterEOF struct {
+	io.Reader
+	hook func()
+}
+
+func (r *afterEOF) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if err == io.EOF && r.hook != nil {
+		r.hook()
+		r.hook = nil
+	}
+	return n, err
+}
+
+func TestUploadIsStoredWhenTheClientHangsUpWhileLibvipsWorksOnItsPhoto(t *testing.T) {
+	// The slot is free, so the photo is taken at once, and the phone goes out of range while libvips decodes it (the
+	// picture is big, so that takes longer than the pause): Python stored it; writes finish when the client hangs up
+	s := apitest.New(t)
+	instance := uploadTask(s, adminID(t, s))
+	srv := httptest.NewServer(s.Handler)
+	defer srv.Close()
+
+	body, kind := form(t, "image/jpeg", jpegBytes(t, 6000, 6000))
+	ctx, hangUp := context.WithCancel(context.Background())
+	defer hangUp()
+	sent := &afterEOF{Reader: body, hook: func() {
+		// the request is out: hang up 5 ms after, while the server is converting
+		time.AfterFunc(5*time.Millisecond, hangUp)
+	}}
+	req, _ := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/tasks/%d/upload-photo", srv.URL, instance), sent)
+	req.Header.Set("Content-Type", kind)
+	req.Header.Set("Authorization", "Bearer "+fakehub.Token(admin))
+	resp, err := http.DefaultClient.Do(req)
+	if err == nil {
+		resp.Body.Close()
+		t.Fatalf("the client was to hang up before the answer, got %d", resp.StatusCode)
+	}
+
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var url *string
+		s.DB.Conn.QueryRow("SELECT completion_photo_url FROM task_instances WHERE id = ?", instance).Scan(&url)
+		if url != nil {
+			if _, err := os.Stat(filepath.Join(s.Uploads, strings.TrimPrefix(*url, "/uploads/"))); err != nil {
+				t.Fatalf("the row names a file that isn't there: %v", err)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the photo of a client that hung up while libvips worked was lost")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
