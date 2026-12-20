@@ -13,6 +13,7 @@ import (
 	"os"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -24,6 +25,9 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/schemas"
 )
+
+// storeWithin bounds waiting for libvips' turn, converting and storing a photo that has arrived.
+const storeWithin = 2 * time.Minute
 
 // maxForm bounds the whole form of an upload: the photo's limit and a MiB for the rest of the form.
 const maxForm = photos.MaxBytes + 1024*1024
@@ -105,6 +109,10 @@ func (d Deps) uploadPhoto(ctx context.Context, id int64) (*instanceOut, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The whole photo is here: from now on it is stored even if the client hangs up (writes finish; Python did), within
+	// a bound so a stuck libvips can't hold for ever
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeWithin)
+	defer cancel()
 	// Output is always WebP regardless of input format
 	webp, err := photos.Convert(ctx, data)
 	data = nil
