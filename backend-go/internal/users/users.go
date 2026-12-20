@@ -409,13 +409,7 @@ func (d Deps) penalize(ctx context.Context, userID int64, penalty PenaltyRequest
 		return PenaltyResponse{}, err
 	}
 	// Push notification, beside the request: a slow push service must not hold the answer
-	if d.Push != nil {
-		go func() {
-			if err := d.Push.SendToUser(context.WithoutCancel(ctx), userID, "Points Deducted", message); err != nil {
-				slog.Error("Failed to send push", "user", userID, "error", err)
-			}
-		}()
-	}
+	push.Later(ctx, d.Push, push.Message{User: userID, Title: "Points Deducted", Body: message})
 	// Broadcast the live events
 	if d.Events != nil {
 		d.Events.Broadcast(map[string]any{"type": "user_penalized", "data": map[string]any{

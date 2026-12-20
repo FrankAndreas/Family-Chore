@@ -10,10 +10,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/frankandreas/family-chore/backend-go/internal/apitest"
+	"github.com/frankandreas/family-chore/backend-go/internal/background"
+	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/keys"
 )
 
 // env points DATABASE_URL at a new database in a temporary folder and returns the file's path.
@@ -182,5 +188,89 @@ func TestServeUntilStopsGracefully(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("did not stop")
+	}
+}
+
+func TestStartPushWithoutKeysIsOff(t *testing.T) {
+	s := apitest.New(t)
+	if sender := startPush(config.Settings{}, s.DB); sender.Enabled() {
+		t.Fatal("push is on without keys")
+	}
+}
+
+// Review Focus 5: the NAS's .env still names the PEM file Python generated; the start goes on, push is off
+func TestStartPushWithAPEMPathIsOffAndDoesNotFail(t *testing.T) {
+	s := apitest.New(t)
+	lines, err := keys.EnvLines()
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := strings.TrimPrefix(lines[1], "VAPID_PUBLIC_KEY=")
+	sender := startPush(config.Settings{VapidPrivateKey: "/app/backend/private_key.pem", VapidPublicKey: public}, s.DB)
+	if sender == nil || sender.Enabled() {
+		t.Fatalf("sender = %v", sender)
+	}
+}
+
+func TestStartPushWithAGeneratedPairIsOn(t *testing.T) {
+	s := apitest.New(t)
+	lines, _ := keys.EnvLines()
+	sender := startPush(config.Settings{
+		VapidPrivateKey: strings.TrimPrefix(lines[0], "VAPID_PRIVATE_KEY="), VapidPublicKey: strings.TrimPrefix(lines[1], "VAPID_PUBLIC_KEY="),
+		VapidClaimsEmail: "mailto:admin@example.com",
+	}, s.DB)
+	if !sender.Enabled() {
+		t.Fatal("push is off with a generated pair")
+	}
+}
+
+// An open live stream must not hold the stop for its grace time, and a push on its way is waited for.
+func TestStopEndsStreamsAndWaitsForBackgroundWork(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := events.NewHub(4)
+	stream := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sub := hub.Subscribe()
+		defer sub.Close()
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		for range sub.C {
+		}
+	})
+	ctx, stop := context.WithCancel(context.Background())
+	var pushDone atomic.Bool
+	jobsDone := make(chan struct{})
+	close(jobsDone)
+	done := make(chan error, 1)
+	go func() {
+		done <- serveUntil(ctx, stream, l, 5*time.Second, stopHooks{
+			before: hub.Close,
+			after:  func(ctx context.Context) { waitForWork(ctx, func() {}, jobsDone) },
+		})
+	}()
+	resp, err := http.Get("http://" + l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	background.Go(func() { time.Sleep(300 * time.Millisecond); pushDone.Store(true) })
+	started := time.Now()
+	stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("serveUntil = %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("did not stop")
+	}
+	if took := time.Since(started); took > 3*time.Second {
+		t.Errorf("the stop took %v: the open stream held it", took)
+	}
+	if !pushDone.Load() {
+		t.Error("the stop did not wait for the background work")
 	}
 }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
 	"github.com/frankandreas/family-chore/backend-go/internal/auth"
+	"github.com/frankandreas/family-chore/backend-go/internal/backup"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
@@ -52,6 +53,8 @@ type Server struct {
 	// Settings the handler was built with.
 	Settings config.Settings
 	Handler  http.Handler
+	// Backups makes the app's backups of this database, in a temporary folder.
+	Backups *backup.Manager
 	// Uploads is the folder the photos are stored in (a temporary one, not made until a photo comes).
 	Uploads string
 }
@@ -87,8 +90,12 @@ func New(t *testing.T, opts ...Option) *Server {
 	if err := startup.SeedRoles(t.Context(), conn, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
 		t.Fatal(err)
 	}
+	backups, err := backup.New(path, filepath.Join(t.TempDir(), "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	client := &hub.Client{DefaultAppKey: "chores"}
-	s := &Server{
+	s := &Server{Backups: backups,
 		t: t, DB: conn, Client: client, Clock: clock.NewFixed(Today), Uploads: filepath.Join(t.TempDir(), "uploads"),
 		Settings: config.Settings{
 			Testing: "True", DatabaseURL: "sqlite:///" + path, VapidClaimsEmail: "mailto:admin@example.com",
@@ -106,7 +113,8 @@ func New(t *testing.T, opts ...Option) *Server {
 		s.Auth.Forget()
 	})
 
-	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock, Auth: s.Auth, UploadsDir: s.Uploads}
+	deps := api.Deps{DB: conn, Settings: s.Settings, Hub: client, Clock: s.Clock, Auth: s.Auth, UploadsDir: s.Uploads,
+		Backups: backups}
 	for _, opt := range opts {
 		opt(&deps)
 	}

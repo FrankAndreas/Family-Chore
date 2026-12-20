@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import FamilyThemePicker from '../components/FamilyThemePicker';
 import { THEMES } from 'family-hub-theme';
 import { useUser } from '../context/UserContext';
 import { useNotifications } from '../context/NotificationContext';
-import { updateUser } from '../api';
+import { getVapidPublicKey, updateUser } from '../api';
 import { useToast } from '../context/ToastContext';
 import { ADMIN_ROLE_NAME } from '../constants';
 
@@ -20,6 +20,20 @@ const SettingsPage: React.FC = () => {
     const [email, setEmail] = useState(currentUser?.email || '');
     const [notificationsEnabled, setNotificationsEnabled] = useState(currentUser?.notifications_enabled ?? true);
     const [isSavingSettings, setIsSavingSettings] = useState(false);
+
+    // Push needs the server's VAPID keys; without them (an empty public key) it is not available on this server.
+    // null: the server hasn't answered yet.
+    const [pushConfigured, setPushConfigured] = useState<boolean | null>(null);
+    useEffect(() => {
+        if (!isPushSupported) return;
+        let ignore = false;
+        getVapidPublicKey()
+            .then((res) => { if (!ignore) setPushConfigured(!!res.data.public_key); })
+            .catch(() => { if (!ignore) setPushConfigured(false); });
+        return () => {
+            ignore = true;
+        };
+    }, [isPushSupported]);
 
     // Re-sync the form when the user record changes (adjust state during render, not in an effect)
     const [syncedUser, setSyncedUser] = useState(currentUser);
@@ -102,9 +116,16 @@ const SettingsPage: React.FC = () => {
                                         ? t('settings.pushNotificationsEnabled', "Notifications are enabled for this device.")
                                         : t('settings.pushNotificationsDisabled', "Enable notifications to stay updated on chores and rewards.")}
                                 </p>
+                                {pushConfigured === false && (
+                                    <p className="mt-1 text-sm text-muted">
+                                        {t('settings.pushNotConfigured', 'Push notifications are not set up on this server.')}
+                                    </p>
+                                )}
                             </div>
+                            {/* A device that is subscribed can always switch push off */}
                             <button
                                 className={pushSubscribed ? BUTTON_SECONDARY : BUTTON}
+                                disabled={!pushSubscribed && pushConfigured !== true}
                                 onClick={() => pushSubscribed ? unsubscribeFromPush() : subscribeToPush()}
                             >
                                 {pushSubscribed ? t('common.disable', 'Disable') : t('common.enable', 'Enable')}

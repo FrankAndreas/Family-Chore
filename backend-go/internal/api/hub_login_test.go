@@ -99,10 +99,6 @@ func TestNoLoginThroughTheTunnel(t *testing.T) {
 	wantStatus(t, s.Do("GET", "/users/me", nil, apitest.OutsideIP.With(bearer(admin))), 401)
 }
 
-func TestEventsNeedALogin(t *testing.T) {
-	t.Skip("GET /events comes with Task 6 (live events); TestEveryRouteButTheHubLinkIsBehindTheLogin covers it then")
-}
-
 func TestHubLoginUrl(t *testing.T) {
 	s := hubWorld(t)
 	t.Setenv("HUB_PUBLIC_URL", "https://home.local.example.ch")
@@ -375,7 +371,7 @@ func TestChangesFromOutsideNeedTheHeaderForUploadsAndDeletesToo(t *testing.T) {
 func TestEventsAndUploadsNeedALoginFromOutside(t *testing.T) {
 	s := hubWorld(t)
 	wantStatus(t, s.Do("GET", "/uploads/x.jpg", nil, apitest.OutsideIP), 401)
-	// GET /events comes with Task 6; TestEventsNeedALogin and the every-route test cover it then
+	wantStatus(t, s.Do("GET", "/events", nil, apitest.OutsideIP), 401)
 }
 
 // App integration review 2026-11-07: someone who only opens this app never opens the hub, which renews a login. In its
