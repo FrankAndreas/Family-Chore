@@ -312,6 +312,11 @@
         "pushNotificationsDisabled": "Enable notifications to stay updated on chores and rewards.",
         "pushNotSupported": "Push notifications are not supported by this browser.",
         "pushNotConfigured": "Push notifications are not set up on this server.",
+        "emailFromHub": "From the family hub",
+        "mailNotConfigured": "Mails are not set up on this server.",
+        "sendTestMail": "Send test mail",
+        "testMailSent": "Test mail sent",
+        "testMailError": "Could not send the test mail.",
         "saveSettings": "Save Settings",
         "familyTheme": "Family dashboard look",
         "familyThemeFailed": "Couldn't save the family dashboard look. Please try again."

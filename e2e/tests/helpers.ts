@@ -67,7 +67,10 @@ export async function setHubColour(request: APIRequestContext, person: { id: num
 export async function login(page: Page, person: { token: string }, path = '/'): Promise<string[]> {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(String(e)));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    // The Python backend has no mails and answers 404 to the Settings page's status call: the page treats that as "not set up"
+    page.on('console', m => {
+        if (m.type() === 'error' && !m.location().url.endsWith('/notifications/mail/status')) errors.push(m.text());
+    });
     await page.context().addCookies([{ name: 'hub_session', value: person.token, url: FRONTEND }]);
     await page.goto(path);
     return errors;

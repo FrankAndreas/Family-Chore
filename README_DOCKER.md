@@ -75,6 +75,24 @@ then update. Before the first login, make sure every person exists in the hub wi
 parent if they're Admin here and as a child otherwise, and is ticked: each is linked to that hub
 person at the first login, and only then, so their points stay theirs.
 
+### Mails (Go backend)
+
+The Go backend can also send the daily reminder and the approval requests by e-mail, through [Resend](https://resend.com)
+(the Python backend sends none). Mails do not depend on push: a person with an address gets them either way, in their
+language.
+
+1. At Resend, verify a domain and make an API key.
+2. In `.env`, set `RESEND_API_KEY` and `MAIL_FROM` (a sender on that domain, e.g. `Chores <chores@example.com>`); both are
+   needed. `APP_PUBLIC_URL` (e.g. `https://chores.local.<domain>`) is optional: without it, mails carry no link.
+3. Uncomment the three lines in the backend's `environment:` in `compose.yaml` (a value only in `.env` doesn't reach the
+   container; see `docker-compose.yml`), and set `stop_grace_period: 40s` on the backend, so a mail still queued is sent
+   when the container stops (the backend needs 8 s to stop and waits up to 25 s for mails).
+4. In the family hub's **Einstellungen → Apps**, the chores tile has a "share e-mail" switch: with it on, the hub's
+   address of each person is used here and shown read-only in Settings ("From the family hub"). Without it, everyone
+   enters their own address in Settings.
+5. Check in Settings: **Send test mail** sends one to your own address. Settings says "Mails are not set up on this
+   server" when the key or sender is missing (or the backend is Python).
+
 ---
 
 ## HTTPS at Home (recommended)
@@ -259,6 +277,7 @@ ones you may notice:
 - **HEIC photos from iPhones work** (Python refused them), and photos are turned upright by their EXIF orientation.
 - **The day's tasks are made at 00:00 UTC** (01:00 or 02:00 in Zurich), the reminder push goes out at 07:00 in the
   family's time zone, and the nightly backup in `backups/` runs at 02:00.
+- **Mails through Resend** exist only in Go (see "Mails"); the backend's stop grace is 40 s in compose (`stop_grace_period`).
 - **Settings come from the environment only**: a `.env` file inside the image is not read (compose passes the variables).
 - **Memory**: about 45 MiB in `docker stats` at rest and 50-60 MiB after photo uploads (Python: about 121 and 199 MiB).
   The process's own memory is about 10 and 20 MiB; the rest is the binary and the photo libraries mapped from files.
@@ -314,6 +333,7 @@ On the NAS, in this order. **Disable the scheduled task first** and enable it ag
    - [ ] A parent opens the review queue, sees it, approves it, and the points arrive (also on a second device).
    - [ ] A child redeems a reward, and the points go down.
    - [ ] Push: switch it on in Settings on a phone and trigger one (e.g. a task for review); it arrives.
+   - [ ] Mails (if set up, see "Mails"): Settings → **Send test mail** arrives, and a task for review mails the parents.
    - [ ] Memory: `sudo docker stats --no-stream chorespec-backend` shows about 45 MiB at rest and 50-60 MiB after
      uploads, well under what Python used (about 121 and 199 MiB).
    - [ ] The next morning, `logs/update.log`: "Up to date" and no "FAILED".

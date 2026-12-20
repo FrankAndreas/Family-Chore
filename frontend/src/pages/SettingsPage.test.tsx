@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createInstance } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -13,10 +13,13 @@ import SettingsPage from './SettingsPage';
 vi.mock('../api', () => ({
     getVapidPublicKey: vi.fn(),
     updateUser: vi.fn(),
+    getMailStatus: vi.fn(),
+    sendTestMail: vi.fn(),
 }));
 
+const showToast = vi.hoisted(() => vi.fn());
 vi.mock('../context/ToastContext', () => ({
-    useToast: () => ({ showToast: vi.fn() }),
+    useToast: () => ({ showToast }),
 }));
 
 // The page's own parts are not under test here
@@ -39,7 +42,7 @@ const user = {
     last_task_date: null, current_goal_reward_id: null, email: null, notifications_enabled: true,
 };
 
-const renderPage = async (language: 'en' | 'de') => {
+const renderPage = async (language: 'en' | 'de', userOverrides: Record<string, unknown> = {}) => {
     const i18n = createInstance();
     await i18n.use(initReactI18next).init({
         lng: language,
@@ -49,7 +52,7 @@ const renderPage = async (language: 'en' | 'de') => {
     });
     const wrap = (children: ReactNode) => (
         <I18nextProvider i18n={i18n}>
-            <UserContext.Provider value={{ currentUser: user, refreshUser: async () => {}, logout: () => {} } as unknown as UserContextType}>
+            <UserContext.Provider value={{ currentUser: { ...user, ...userOverrides }, refreshUser: async () => {}, logout: () => {} } as unknown as UserContextType}>
                 {children}
             </UserContext.Provider>
         </I18nextProvider>
@@ -64,6 +67,7 @@ describe('SettingsPage push', () => {
         vi.clearAllMocks();
         notifications.isPushSupported = true;
         notifications.pushSubscribed = false;
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
     });
 
     it('disables push and says it is not set up when the server has no key (en)', async () => {
@@ -114,5 +118,97 @@ describe('SettingsPage push', () => {
         await renderPage('en');
         expect(await screen.findByText('Push notifications are not set up on this server.')).toBeInTheDocument();
         expect(pushButton()).toBeDisabled();
+    });
+});
+
+describe('SettingsPage mail', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        notifications.isPushSupported = false;
+        notifications.pushSubscribed = false;
+    });
+
+    const emailField = () => screen.getByLabelText(/^(Email Address|E-Mail Adresse)$/i);
+    const testButton = () => screen.getByRole('button', { name: /^(Send test mail|Test-Mail senden)$/ });
+
+    it('shows the hub address read-only with the hub note', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        await renderPage('en', { email: 'kid@example.com', email_from_hub: true });
+        expect(emailField()).toHaveAttribute('readonly');
+        expect(emailField()).toHaveValue('kid@example.com');
+        expect(screen.getByText('From the family hub')).toBeInTheDocument();
+    });
+
+    it('has the hub note in German', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        await renderPage('de', { email: 'kid@example.com', email_from_hub: true });
+        expect(screen.getByText('Aus dem Familien-Hub')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Test-Mail senden' })).toBeInTheDocument();
+    });
+
+    it('leaves the field editable when the address is not from the hub', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        await renderPage('en');
+        expect(emailField()).not.toHaveAttribute('readonly');
+        expect(screen.queryByText('From the family hub')).not.toBeInTheDocument();
+        await waitFor(() => expect(testButton()).toBeEnabled());
+    });
+
+    it('disables field and button with a note when mail is not configured', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: false } } as never);
+        await renderPage('en');
+        expect(await screen.findByText('Mails are not set up on this server.')).toBeInTheDocument();
+        expect(emailField()).toBeDisabled();
+        expect(testButton()).toBeDisabled();
+    });
+
+    it('treats a failed status call (Python: 404) as not set up', async () => {
+        vi.mocked(api.getMailStatus).mockRejectedValue(new Error('404'));
+        await renderPage('de');
+        expect(await screen.findByText('E-Mails sind auf diesem Server nicht eingerichtet.')).toBeInTheDocument();
+        expect(emailField()).toBeDisabled();
+        expect(testButton()).toBeDisabled();
+    });
+
+    it('keeps the button disabled until the server has answered', async () => {
+        vi.mocked(api.getMailStatus).mockReturnValue(new Promise(() => {}));
+        await renderPage('en');
+        expect(testButton()).toBeDisabled();
+        expect(screen.queryByText('Mails are not set up on this server.')).not.toBeInTheDocument();
+    });
+
+    it('posts the test mail and says it was sent', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.sendTestMail).mockResolvedValue({ data: { message: 'Test mail sent' } } as never);
+        await renderPage('en', { email: 'kid@example.com' });
+        await waitFor(() => expect(testButton()).toBeEnabled());
+        fireEvent.click(testButton());
+        expect(api.sendTestMail).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('Test mail sent', 'success'));
+    });
+
+    it('shows the backend detail when the test mail fails', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.sendTestMail).mockRejectedValue({ response: { data: { detail: 'You have no e-mail address' } } });
+        await renderPage('en');
+        await waitFor(() => expect(testButton()).toBeEnabled());
+        fireEvent.click(testButton());
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith('You have no e-mail address', 'error'));
+    });
+
+    it('omits the email from the saved body when it comes from the hub', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.updateUser).mockResolvedValue({ data: {} } as never);
+        await renderPage('en', { email: 'kid@example.com', email_from_hub: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+        expect(api.updateUser).toHaveBeenCalledWith(1, { notifications_enabled: true });
+    });
+
+    it('sends the email when it is the person\'s own', async () => {
+        vi.mocked(api.getMailStatus).mockResolvedValue({ data: { configured: true } } as never);
+        vi.mocked(api.updateUser).mockResolvedValue({ data: {} } as never);
+        await renderPage('en', { email: 'kid@example.com' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }));
+        expect(api.updateUser).toHaveBeenCalledWith(1, { email: 'kid@example.com', notifications_enabled: true });
     });
 });

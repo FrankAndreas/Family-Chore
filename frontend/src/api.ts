@@ -359,6 +359,12 @@ export const markAllNotificationsRead = () =>
 export const getVapidPublicKey = () =>
     api.get<{ public_key: string }>('/notifications/push/vapid-public-key');
 
+export const getMailStatus = () =>
+    api.get<{ configured: boolean }>('/notifications/mail/status');
+
+export const sendTestMail = () =>
+    api.post<{ message: string }>('/notifications/mail/test');
+
 export const subscribePush = (subscription: { endpoint: string; p256dh: string; auth: string }) =>
     api.post('/notifications/push/subscribe', subscription);
 

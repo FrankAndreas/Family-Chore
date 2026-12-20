@@ -16,6 +16,8 @@ export interface User {
     last_task_date: string | null;
     preferred_language: string | null;
     email?: string | null;
+    // The address comes from the family hub: read-only here
+    email_from_hub?: boolean;
     notifications_enabled?: boolean;
     // The person's look from the family hub (family-hub-theme); only in /users/me
     theme?: string;
