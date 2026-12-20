@@ -340,12 +340,22 @@ func (p *People) apply(ctx context.Context, people []hub.Person) (map[int64]bool
 				}
 			}
 		}
+		// An address the hub gave to two people stays with the first in the answer, the others get none (the column is
+		// unique, and one bad answer must not cost every login)
+		taken := map[string]bool{}
 		for _, person := range people {
 			if !person.EmailShared {
 				continue
 			}
+			email := person.Email
+			if taken[email] {
+				email = ""
+			}
+			if email != "" {
+				taken[email] = true
+			}
 			id, err := tx.SetUserEmailByHubID(ctx, q.SetUserEmailByHubIDParams{
-				Email: nullable(person.Email), HubID: sql.NullInt64{Int64: int64(person.ID), Valid: true},
+				Email: nullable(email), HubID: sql.NullInt64{Int64: int64(person.ID), Valid: true},
 			})
 			if err != nil {
 				return err

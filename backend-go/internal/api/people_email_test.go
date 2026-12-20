@@ -138,3 +138,20 @@ func TestPutEmailIgnoredWhenFromHub(t *testing.T) {
 	}
 	wantEmail(t, s, "Ben", "ben@example.org")
 }
+
+// One address given to two people (the hub forbids it, but one bad answer must not cost every login)
+func TestDuplicateHubAddressDoesNotBreakRefresh(t *testing.T) {
+	s := apitest.New(t)
+	s.Fake.ShareEmails(true)
+	s.Fake.Add("Anna", "CHILD", fakehub.Email("same@example.org"))
+	s.Fake.Add("Ben", "CHILD", fakehub.Email("same@example.org"))
+	syncPeople(t, s)
+	wantStatus(t, s.As("Anna").Get("/users/me"), 200)
+	wantStatus(t, s.As("Ben").Get("/users/me"), 200)
+	var n int
+	if err := s.DB.Conn.QueryRow("SELECT COUNT(*) FROM users WHERE email = 'same@example.org'").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("rows with the address = %d, %v", n, err)
+	}
+	wantFromHub(t, s, "Anna", true)
+	wantFromHub(t, s, "Ben", true)
+}
