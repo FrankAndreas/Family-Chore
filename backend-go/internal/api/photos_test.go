@@ -530,3 +530,32 @@ func TestUploadIsStoredWhenTheClientHangsUpWhileItWaitsForLibvips(t *testing.T) 
 		time.Sleep(50 * time.Millisecond)
 	}
 }
+
+func TestUploadLimitCountsPerPath(t *testing.T) {
+	// slowapi keys the count on the client and the request path: an upload for another instance has its own 20 a minute
+	s := apitest.New(t, apitest.WithSettings(config.Settings{Testing: "False", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores"}))
+	me := adminID(t, s)
+	first, second := uploadTask(s, me), uploadTask(s, me)
+	for i := 1; i <= 20; i++ {
+		if resp := upload(t, s, first, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)); resp.Status != 200 {
+			t.Fatalf("upload %d: %d %s", i, resp.Status, resp.Body)
+		}
+	}
+	wantStatus(t, upload(t, s, first, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)), 429)
+	wantStatus(t, upload(t, s, second, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)), 200)
+}
+
+func TestUploadLimitDoesNotCountARequestWithoutAFile(t *testing.T) {
+	// FastAPI answers 422 before slowapi's wrapper runs, so it is not counted
+	s := apitest.New(t, apitest.WithSettings(config.Settings{Testing: "False", DatabaseURL: "sqlite:///x.db", HubAppKey: "chores"}))
+	instance := uploadTask(s, adminID(t, s))
+	for range 5 {
+		wantStatus(t, s.As(admin).Do("POST", fmt.Sprintf("/tasks/%d/upload-photo", instance), nil), 422)
+	}
+	for i := 1; i <= 20; i++ {
+		if resp := upload(t, s, instance, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)); resp.Status != 200 {
+			t.Fatalf("upload %d: %d %s", i, resp.Status, resp.Body)
+		}
+	}
+	wantStatus(t, upload(t, s, instance, bearer(admin), "image/jpeg", jpegBytes(t, 8, 8)), 429)
+}

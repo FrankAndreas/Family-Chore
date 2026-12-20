@@ -47,8 +47,7 @@ func registerUpload(api huma.API, d Deps) {
 		Description: "Upload a photo for task verification using multipart/form-data.\n\nAccepts JPEG, PNG, WebP, GIF and " +
 			"HEIC pictures. The file is read into memory, then compressed to WebP (max 1280x1280 px, quality 82) before " +
 			"being written to disk. This avoids serving raw 10 MB uploads.",
-		// The rate limit counts what got past the login, as slowapi's decorator did (after the dependencies)
-		Middlewares: huma.Middlewares{d.Auth.Middleware(api), d.limit(api)},
+		Middlewares: huma.Middlewares{d.Auth.Middleware(api)},
 	}
 	huma.Register(api, op, func(ctx context.Context, in *struct {
 		InstanceID int64 `path:"instance_id"`
@@ -65,32 +64,40 @@ func registerUpload(api huma.API, d Deps) {
 	}
 }
 
-// limit is the operation's rate limit: 20 a minute per client address (Python: slowapi's "20/minute"), off with
-// TESTING=True (Limiter nil).
-func (d Deps) limit(api huma.API) func(huma.Context, func(huma.Context)) {
-	return func(ctx huma.Context, next func(huma.Context)) {
-		if d.Limiter == nil {
-			next(ctx)
-			return
-		}
-		host, _, err := net.SplitHostPort(ctx.RemoteAddr())
-		if err != nil {
-			host = ctx.RemoteAddr()
-		}
-		if !d.Limiter.Allow(host) {
-			ctx.SetHeader("Content-Type", "application/json")
-			ctx.SetStatus(http.StatusTooManyRequests)
-			_, _ = io.WriteString(ctx.BodyWriter(), `{"error":"Rate limit exceeded: 20 per 1 minute"}`)
-			return
-		}
-		next(ctx)
+// rateLimited is the answer slowapi's handler gave: 429 and {"error": "Rate limit exceeded: 20 per 1 minute"}.
+type rateLimited struct {
+	Message string `json:"error"`
+}
+
+func (e *rateLimited) Error() string  { return e.Message }
+func (e *rateLimited) GetStatus() int { return http.StatusTooManyRequests }
+
+// allow counts the upload against the limit: 20 a minute per client address and request path (Python: slowapi's
+// "20/minute", keyed on the address and the path, so every instance has its own count). It is asked once the form's
+// file is reached: FastAPI answered a form without a file (422) before the decorator counted, and a login that failed
+// before it too. Off with TESTING=True (Limiter nil).
+func (d Deps) allow(r *http.Request) error {
+	if d.Limiter == nil {
+		return nil
 	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if !d.Limiter.Allow(host + " " + r.URL.Path) {
+		return &rateLimited{Message: "Rate limit exceeded: 20 per 1 minute"}
+	}
+	return nil
 }
 
 func (d Deps) uploadPhoto(ctx context.Context, id int64) (*instanceOut, error) {
 	defer memtrim.Soon()
 	me, admin := auth.User(ctx), auth.IsAdmin(ctx)
-	data, err := readFile(auth.Request(ctx), func(contentType string) error {
+	req := auth.Request(ctx)
+	data, err := readFile(req, func(contentType string) error {
+		if err := d.allow(req); err != nil {
+			return err
+		}
 		inst, err := d.DB.Q.GetInstance(ctx, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return apierr.New(http.StatusNotFound, "Task instance not found", nil)
