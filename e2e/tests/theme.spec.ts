@@ -123,6 +123,8 @@ test('a focused field shows a ring in the light themes', async ({ page, request 
         const response = await route.fetch();
         await route.fulfill({ response, json: { ...(await response.json()), theme: 'light' } });
     });
+    // The e-mail field is disabled where mails are not set up (as in this test backend): pretend they are
+    await page.route('**/notifications/mail/status', route => route.fulfill({ json: { configured: true } }));
     await login(page, await newPerson(request, 'PARENT'), '/settings');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     const field = page.getByLabel('Email Address');

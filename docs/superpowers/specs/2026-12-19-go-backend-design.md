@@ -129,6 +129,8 @@ Each implementation task goes to a `go-porter` with its own brief. One PR at the
 - Stored photos are produced by libvips, not Pillow.
 - The daily reminder push goes out at 07:00 local, not with the reset (Andreas). The day's tasks are created by the
   job at 00:00 UTC (01:00/02:00 in Zurich), which Python's local-midnight job never managed (see Scheduler).
+- Mails (daily reminder, approval requests, test mail; Resend) exist in Go only: Python has no mails, and answers 404 on
+  `/notifications/mail/*`, which the Settings page shows as "not set up".
 - A push subscription is deleted only when the push service answers 404 or 410; Python deleted it after any push
   error, also a passing one.
 - Uploads: a request body that stalls is cut off after 2 minutes with 408; only the first `file` part of a form is

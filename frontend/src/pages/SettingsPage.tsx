@@ -5,7 +5,7 @@ import FamilyThemePicker from '../components/FamilyThemePicker';
 import { THEMES } from 'family-hub-theme';
 import { useUser } from '../context/UserContext';
 import { useNotifications } from '../context/NotificationContext';
-import { getVapidPublicKey, updateUser } from '../api';
+import { getMailStatus, getVapidPublicKey, sendTestMail, updateUser } from '../api';
 import { useToast } from '../context/ToastContext';
 import { ADMIN_ROLE_NAME } from '../constants';
 
@@ -35,6 +35,21 @@ const SettingsPage: React.FC = () => {
         };
     }, [isPushSupported]);
 
+    // Mails need the server's Resend settings (the Go backend; Python answers 404 and has no mails).
+    // null: the server hasn't answered yet.
+    const [mailConfigured, setMailConfigured] = useState<boolean | null>(null);
+    const [isSendingTestMail, setIsSendingTestMail] = useState(false);
+    useEffect(() => {
+        let ignore = false;
+        getMailStatus()
+            .then((res) => { if (!ignore) setMailConfigured(!!res.data.configured); })
+            .catch(() => { if (!ignore) setMailConfigured(false); });
+        return () => {
+            ignore = true;
+        };
+    }, []);
+    const emailFromHub = !!currentUser?.email_from_hub;
+
     // Re-sync the form when the user record changes (adjust state during render, not in an effect)
     const [syncedUser, setSyncedUser] = useState(currentUser);
     if (currentUser !== syncedUser) {
@@ -49,8 +64,9 @@ const SettingsPage: React.FC = () => {
         if (!currentUser) return;
         setIsSavingSettings(true);
         try {
+            // An address from the family hub is the hub's to change: not sent back
             await updateUser(currentUser.id, {
-                email: email || null,
+                ...(emailFromHub ? {} : { email: email || null }),
                 notifications_enabled: notificationsEnabled
             });
             showToast(t('settings.settingsSavedSuccess', 'Settings saved successfully!'), 'success');
@@ -59,6 +75,19 @@ const SettingsPage: React.FC = () => {
             showToast(t('settings.settingsSavedError', 'Failed to save settings. Please try again.'), 'error');
         } finally {
             setIsSavingSettings(false);
+        }
+    };
+
+    const handleSendTestMail = async () => {
+        setIsSendingTestMail(true);
+        try {
+            await sendTestMail();
+            showToast(t('settings.testMailSent', 'Test mail sent'), 'success');
+        } catch (err) {
+            const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+            showToast(typeof detail === 'string' ? detail : t('settings.testMailError', 'Could not send the test mail.'), 'error');
+        } finally {
+            setIsSendingTestMail(false);
         }
     };
 
@@ -92,7 +121,25 @@ const SettingsPage: React.FC = () => {
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder={t('settings.enterEmail', 'Enter your email')}
+                            readOnly={emailFromHub}
+                            disabled={mailConfigured !== true && mailConfigured !== null}
                         />
+                        {emailFromHub && (
+                            <small className="block text-muted">{t('settings.emailFromHub', 'From the family hub')}</small>
+                        )}
+                        {mailConfigured === false && (
+                            <small className="block text-muted">{t('settings.mailNotConfigured', 'Mails are not set up on this server.')}</small>
+                        )}
+                        <div>
+                            <button
+                                type="button"
+                                className={`${BUTTON_SECONDARY} mt-1`}
+                                disabled={mailConfigured !== true || isSendingTestMail}
+                                onClick={handleSendTestMail}
+                            >
+                                {t('settings.sendTestMail', 'Send test mail')}
+                            </button>
+                        </div>
                     </div>
 
                     <div className="mt-3 flex flex-col gap-1">

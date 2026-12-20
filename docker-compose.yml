@@ -35,9 +35,17 @@ services:
       - HUB_URL=${HUB_URL:-}
       - HUB_PUBLIC_URL=${HUB_PUBLIC_URL:-}
       - HUB_APP_KEY=${HUB_APP_KEY:-chores}
+      # Mails through Resend (the Go backend only; the Python one has no mails): the key, and a sender on a domain
+      # verified at Resend, e.g. "Chores <chores@example.com>". Without both, no mails. APP_PUBLIC_URL (optional)
+      # is the app's address for the link in mails; without it, mails carry no link.
+      # - RESEND_API_KEY=${RESEND_API_KEY:-}
+      # - MAIL_FROM=${MAIL_FROM:-}
+      # - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
       # The Go backend's soft memory cap (its garbage collector works harder near it); the Python one ignores it
       - GOMEMLIMIT=64MiB
     restart: unless-stopped
+    # Time for the Go backend to stop (8 s) and send the mails still queued (25 s)
+    stop_grace_period: 40s
     healthcheck:
       # Fits both backends: the Go image has "backend healthcheck" and no Python, the Python image the other way round
       test: [ "CMD-SHELL", "backend healthcheck 2>/dev/null || python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")' 2>/dev/null || exit 1" ]
