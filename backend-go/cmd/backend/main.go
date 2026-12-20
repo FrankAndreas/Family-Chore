@@ -124,7 +124,7 @@ func serve(args []string) error {
 		defer close(jobsDone)
 		scheduler.Run(jobsCtx)
 	}()
-	slog.Info("Scheduler started - daily reset will run at 00:00, backups at 02:00, reminders at 07:00", "timezone", zone)
+	slog.Info("Scheduler started - daily reset runs at 00:00 UTC, backups at 02:00 and reminders at 07:00 in the timezone", "timezone", zone)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return serveUntil(ctx, handler, listener, stopWithin, stopHooks{

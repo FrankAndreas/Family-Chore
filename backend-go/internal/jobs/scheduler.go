@@ -26,7 +26,15 @@ func Next(after time.Time, loc *time.Location, hour, minute int) time.Time {
 	return time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, loc)
 }
 
-// Scheduler runs the jobs at their times in the zone Loc, one at a time, in the order of their times.
+// NextRun is the job's next run after the instant: on the clock of loc, or UTC's for a UTC job.
+func (j Job) NextRun(after time.Time, loc *time.Location) time.Time {
+	if j.UTC {
+		loc = time.UTC
+	}
+	return Next(after, loc, j.Hour, j.Minute)
+}
+
+// Scheduler runs the jobs at their times at their times (in the zone Loc, or UTC for a UTC job), one at a time, in the order of their times.
 type Scheduler struct {
 	Loc   *time.Location
 	Clock clock.Clock
@@ -51,7 +59,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 		// The next time any job is due, and the jobs due then
 		var at time.Time
 		for _, j := range s.Jobs {
-			if next := Next(cursor, s.Loc, j.Hour, j.Minute); at.IsZero() || next.Before(at) {
+			if next := j.NextRun(cursor, s.Loc); at.IsZero() || next.Before(at) {
 				at = next
 			}
 		}
@@ -67,7 +75,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 			return
 		}
 		for _, j := range s.Jobs {
-			if Next(cursor, s.Loc, j.Hour, j.Minute).Equal(at) {
+			if j.NextRun(cursor, s.Loc).Equal(at) {
 				run(ctx, log, j)
 			}
 		}
