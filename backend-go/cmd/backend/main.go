@@ -22,11 +22,15 @@ import (
 	"github.com/frankandreas/family-hub/go/pictures"
 
 	"github.com/frankandreas/family-chore/backend-go/internal/api"
+	"github.com/frankandreas/family-chore/backend-go/internal/background"
 	"github.com/frankandreas/family-chore/backend-go/internal/backup"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/jobs"
 	"github.com/frankandreas/family-chore/backend-go/internal/keys"
+	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
 	"github.com/frankandreas/family-chore/backend-go/internal/startup"
 )
@@ -88,12 +92,14 @@ func serve(args []string) error {
 	if err := os.MkdirAll(uploadsDir, 0o755); err != nil {
 		return err
 	}
-	if _, err := backup.New(settings.DBPath(), backupsDir); err != nil {
+	backups, err := backup.New(settings.DBPath(), backupsDir)
+	if err != nil {
 		return err
 	}
-	if _, err := startup.Run(context.Background(), conn, func(ctx context.Context) (int, error) {
+	zone, err := startup.Run(context.Background(), conn, func(ctx context.Context) (int, error) {
 		return schedule.ResetIfNeeded(ctx, conn, clock.Real{}.Now())
-	}, slog.Default()); err != nil {
+	}, slog.Default())
+	if err != nil {
 		return err
 	}
 	client := &hub.Client{DefaultAppKey: "chores"}
@@ -103,10 +109,67 @@ func serve(args []string) error {
 		return err
 	}
 	defer listener.Close()
-	handler := api.New(api.Deps{DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir})
+	sender := startPush(settings, conn)
+	stream := events.NewHub(events.DefaultBuffer)
+	handler := api.New(api.Deps{
+		DB: conn, Settings: settings, Hub: client, UploadsDir: uploadsDir, Events: stream, Push: sender, Backups: backups,
+	})
+	// The jobs: 00:00 the day's tasks, 02:00 the backup, 07:00 the reminder, in the family's time zone
+	scheduler := &jobs.Scheduler{
+		Loc: zone, Clock: clock.Real{}, Jobs: jobs.Standard(jobs.Deps{DB: conn, Clock: clock.Real{}, Push: sender, Backups: backups}),
+	}
+	jobsCtx, stopJobs := context.WithCancel(context.Background())
+	jobsDone := make(chan struct{})
+	go func() {
+		defer close(jobsDone)
+		scheduler.Run(jobsCtx)
+	}()
+	slog.Info("Scheduler started - daily reset will run at 00:00, backups at 02:00, reminders at 07:00", "timezone", zone)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return serveUntil(ctx, handler, listener, stopWithin)
+	return serveUntil(ctx, handler, listener, stopWithin, stopHooks{
+		// An open live stream would hold the stop up for its whole time: end them first
+		before: stream.Close,
+		// What goes on beside the requests (the pushes, a manual backup, the running job) gets the rest of the time
+		after: func(ctx context.Context) { waitForWork(ctx, stopJobs, jobsDone) },
+	})
+}
+
+// waitForWork ends the scheduler and waits for it and for the work that goes on beside the requests (pushes, a manual
+// backup) until ctx's deadline.
+func waitForWork(ctx context.Context, stopJobs func(), jobsDone <-chan struct{}) {
+	stopJobs()
+	select {
+	case <-jobsDone:
+	case <-ctx.Done():
+		slog.Warn("A scheduled job was still running at the stop and is cut off")
+		return
+	}
+	left := time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		left = time.Until(deadline)
+	}
+	if !background.Wait(left) {
+		slog.Warn("Background work (pushes, a backup) was still running at the stop and is cut off")
+	}
+}
+
+// startPush makes the push sender from the VAPID keys. Push is off, with a line in the log, when no key is set or one
+// can't be used (for example the path of a PEM file left from the Python backend's generated keys): the start never
+// fails over push, and the Settings page shows push as not set up.
+func startPush(settings config.Settings, conn *db.DB) push.Sender {
+	svc, err := push.New(conn, push.Config{
+		Private: settings.VapidPrivateKey, Public: settings.VapidPublicKey, Subject: settings.VapidClaimsEmail,
+	})
+	switch {
+	case err == nil:
+		slog.Info("Push notifications are on")
+	case errors.Is(err, push.ErrNoKeys):
+		slog.Info("Push notifications are off: no VAPID keys are set (`backend generate-keys` makes a pair)")
+	default:
+		slog.Error("Push notifications are off: the VAPID keys can't be used", "error", err)
+	}
+	return svc
 }
 
 // stopWithin is how long stopping may take in all: Docker kills the app 10 seconds after the stop signal.
@@ -114,8 +177,9 @@ const stopWithin = 8 * time.Second
 
 // serveUntil answers the listener's requests until ctx ends. Then it takes no more and lets those running finish
 // within grace; the caller closes the database after it.
-func serveUntil(ctx context.Context, handler http.Handler, listener net.Listener, grace time.Duration) error {
+func serveUntil(ctx context.Context, handler http.Handler, listener net.Listener, grace time.Duration, hooks ...stopHooks) error {
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	// No write timeout: it would end every live stream (/events); each stream sets a deadline per write itself
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(listener) }()
 	var failed error
@@ -128,11 +192,28 @@ func serveUntil(ctx context.Context, handler http.Handler, listener net.Listener
 	}
 	stopping, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
+	for _, h := range hooks {
+		if h.before != nil {
+			h.before()
+		}
+	}
 	if err := srv.Shutdown(stopping); err != nil {
 		slog.Warn("Requests were still running at the stop and are cut off", "error", err)
 		srv.Close()
 	}
+	for _, h := range hooks {
+		if h.after != nil {
+			h.after(stopping)
+		}
+	}
 	return failed
+}
+
+// stopHooks is what the stop does besides ending the requests: before stops taking and holding them, after waits for
+// the work that outlives them, within what is left of the grace time.
+type stopHooks struct {
+	before func()
+	after  func(ctx context.Context)
 }
 
 // serveAddr reads serve's options: the port, 8000 unless --port says otherwise (the browser tests run it on another).

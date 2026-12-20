@@ -155,6 +155,11 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
             const registration = await navigator.serviceWorker.ready;
             // Get public key from backend
             const { data } = await getVapidPublicKey();
+            // The server has no VAPID keys: push is not set up (the Settings page disables the button)
+            if (!data.public_key) {
+                showToast("Push notifications are not set up on this server", "error");
+                return false;
+            }
 
             const subscription = await registration.pushManager.subscribe({
                 userVisibleOnly: true,

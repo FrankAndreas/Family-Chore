@@ -1,0 +1,115 @@
+// Package jobs is the three scheduled jobs, run in the family's time zone (the system setting default_timezone):
+// at 00:00 the day's tasks are made, at 02:00 the app makes its backup, at 07:00 the reminder push goes to everyone
+// whose daily chores are still waiting.
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/frankandreas/family-chore/backend-go/internal/backup"
+	"github.com/frankandreas/family-chore/backend-go/internal/clock"
+	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
+	"github.com/frankandreas/family-chore/backend-go/internal/push"
+	"github.com/frankandreas/family-chore/backend-go/internal/schedule"
+)
+
+// Job is something that runs every day at Hour:Minute.
+type Job struct {
+	Name         string
+	Hour, Minute int
+	Run          func(ctx context.Context) error
+}
+
+// Deps is what the jobs work with. Push may be nil (push off); Backups nil makes the backup job fail, logged.
+type Deps struct {
+	DB      *db.DB
+	Clock   clock.Clock
+	Push    push.Sender
+	Backups *backup.Manager
+}
+
+// Names of the jobs.
+const (
+	DailyResetName = "daily-reset"
+	BackupName     = "backup"
+	ReminderName   = "reminder"
+)
+
+// RetentionDays is how long the app keeps its backups.
+const RetentionDays = 7
+
+// Standard are the app's jobs: 00:00 the daily reset, 02:00 the backup, 07:00 the reminder.
+func Standard(d Deps) []Job {
+	return []Job{
+		{Name: DailyResetName, Hour: 0, Run: d.DailyReset},
+		{Name: BackupName, Hour: 2, Run: d.Backup},
+		{Name: ReminderName, Hour: 7, Run: d.Reminder},
+	}
+}
+
+// DailyReset makes the day's task instances if that was not done today. No push goes out with it (the reminder is the
+// 07:00 job: at midnight a push reached everyone asleep).
+func (d Deps) DailyReset(ctx context.Context) error {
+	slog.Info("Midnight scheduler: Running daily reset...")
+	count, err := schedule.ResetIfNeeded(ctx, d.DB, d.Clock.Now())
+	if err != nil {
+		return fmt.Errorf("Midnight scheduler failed: %w", err)
+	}
+	if count > 0 {
+		slog.Info("Midnight scheduler: Generated task instances", "count", count)
+	} else {
+		slog.Info("Midnight scheduler: No new instances needed")
+	}
+	return nil
+}
+
+// Backup copies the database to the backups folder and deletes the copies older than a week.
+func (d Deps) Backup(context.Context) error {
+	return RunBackup(d.Backups)
+}
+
+// RunBackup is the backup job's work, also the manual backup's (POST /backups/run).
+func RunBackup(m *backup.Manager) error {
+	slog.Info("Running scheduled backup...")
+	if m == nil {
+		return fmt.Errorf("Backup job failed: backups are not set up")
+	}
+	path, err := m.Create()
+	if err != nil {
+		return fmt.Errorf("Backup job failed: %w", err)
+	}
+	slog.Info("Backup created", "path", path)
+	deleted, err := m.Cleanup(RetentionDays)
+	if err != nil {
+		return fmt.Errorf("Backup job failed: %w", err)
+	}
+	if len(deleted) > 0 {
+		slog.Info("Cleaned up old backups", "count", len(deleted))
+	}
+	return nil
+}
+
+// Reminder pushes "Your Daily Chores Await!" to every active person with notifications on who still has a daily task
+// PENDING at this moment. Without push it does nothing.
+func (d Deps) Reminder(ctx context.Context) error {
+	if d.Push == nil || !d.Push.Enabled() {
+		slog.Info("Reminder: push is off, nobody is told")
+		return nil
+	}
+	people, err := notifications.PendingDailyUsers(ctx, d.DB, d.Clock.Now())
+	if err != nil {
+		return fmt.Errorf("Reminder job failed: %w", err)
+	}
+	for _, person := range people {
+		// A failed push to one person doesn't keep the others from theirs
+		if err := d.Push.SendToUser(ctx, person.ID, "Your Daily Chores Await!",
+			"Hi "+person.Nickname+", you have uncompleted daily chores waiting for you."); err != nil {
+			slog.Error("Reminder: Failed to send push", "nickname", person.Nickname, "error", err)
+		}
+	}
+	slog.Info("Reminder: told people about their daily chores", "count", len(people))
+	return nil
+}

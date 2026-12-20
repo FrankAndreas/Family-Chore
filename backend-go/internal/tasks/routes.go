@@ -43,23 +43,10 @@ func (d Deps) emit(typ string, data map[string]any) {
 
 // pushTo sends the notifications beside the request, after the transaction: a slow push service must not hold the answer.
 func (d Deps) pushTo(ctx context.Context, messages ...pushMessage) {
-	if d.Push == nil || len(messages) == 0 {
-		return
-	}
-	ctx = context.WithoutCancel(ctx)
-	go func() {
-		for _, m := range messages {
-			if err := d.Push.SendToUser(ctx, m.user, m.title, m.body); err != nil {
-				slog.Error("Failed to send push", "user", m.user, "error", err)
-			}
-		}
-	}()
+	push.Later(ctx, d.Push, messages...)
 }
 
-type pushMessage struct {
-	user        int64
-	title, body string
-}
+type pushMessage = push.Message
 
 type pageParams struct {
 	Skip  int64 `query:"skip" default:"0"`
@@ -288,8 +275,8 @@ func Register(api huma.API, d Deps) {
 					return err
 				}
 				for _, a := range admins {
-					pushes = append(pushes, pushMessage{a.ID, "Approval Required: " + task.Name,
-						"A photo for '" + task.Name + "' requires your approval."})
+					pushes = append(pushes, pushMessage{User: a.ID, Title: "Approval Required: " + task.Name,
+						Body: "A photo for '" + task.Name + "' requires your approval."})
 				}
 			}
 			out, err = instanceFull(ctx, tx, done.ID)
@@ -355,7 +342,7 @@ func Register(api huma.API, d Deps) {
 		if !in.Body.IsApproved {
 			outcome, title = "rejected", "Task Rejected"
 		}
-		d.pushTo(ctx, pushMessage{out.UserID, title, "Your task '" + taskName + "' was " + outcome + "."})
+		d.pushTo(ctx, pushMessage{User: out.UserID, Title: title, Body: "Your task '" + taskName + "' was " + outcome + "."})
 		return &instanceOut{out}, nil
 	})
 }

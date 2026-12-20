@@ -311,6 +311,7 @@
         "pushNotificationsEnabled": "Notifications are enabled for this device.",
         "pushNotificationsDisabled": "Enable notifications to stay updated on chores and rewards.",
         "pushNotSupported": "Push notifications are not supported by this browser.",
+        "pushNotConfigured": "Push notifications are not set up on this server.",
         "saveSettings": "Save Settings",
         "familyTheme": "Family dashboard look",
         "familyThemeFailed": "Couldn't save the family dashboard look. Please try again."

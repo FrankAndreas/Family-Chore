@@ -1,0 +1,201 @@
+package notifications
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/frankandreas/family-chore/backend-go/internal/apierr"
+	"github.com/frankandreas/family-chore/backend-go/internal/auth"
+	"github.com/frankandreas/family-chore/backend-go/internal/clock"
+	"github.com/frankandreas/family-chore/backend-go/internal/db"
+	"github.com/frankandreas/family-chore/backend-go/internal/db/q"
+	"github.com/frankandreas/family-chore/backend-go/internal/push"
+)
+
+// Deps is what the routes need.
+type Deps struct {
+	DB    *db.DB
+	Auth  *auth.Auth
+	Clock clock.Clock
+	// Push is the sender (nil: push is off); PublicKey is VAPID_PUBLIC_KEY, answered only while push is on.
+	Push      push.Sender
+	PublicKey string
+}
+
+// Notification is a notification as it is answered.
+type Notification struct {
+	Type      string  `json:"type"`
+	Title     string  `json:"title"`
+	Message   string  `json:"message"`
+	Data      *string `json:"data" nullable:"true"`
+	ID        int64   `json:"id"`
+	UserID    int64   `json:"user_id"`
+	Read      bool    `json:"read" default:"false"`
+	CreatedAt string  `json:"created_at" format:"date-time"`
+}
+
+// Of is the row as it is answered.
+func Of(n q.Notification) Notification {
+	out := Notification{
+		Type: n.Type, Title: n.Title, Message: n.Message, ID: n.ID, UserID: n.UserID, Read: n.Read.Bool,
+		CreatedAt: n.CreatedAt.ISO(),
+	}
+	if n.Data.Valid {
+		out.Data = &n.Data.String
+	}
+	return out
+}
+
+// PushSubscription is a subscription as it is answered.
+type PushSubscription struct {
+	Endpoint  string `json:"endpoint" doc:"The endpoint URL of the push service"`
+	P256dh    string `json:"p256dh" doc:"The P-256 elliptic curve Diffie-Hellman public key"`
+	Auth      string `json:"auth" doc:"The authentication secret"`
+	ID        int64  `json:"id"`
+	UserID    int64  `json:"user_id"`
+	CreatedAt string `json:"created_at" format:"date-time"`
+}
+
+// PushSubscriptionCreate is the body of a subscription.
+type PushSubscriptionCreate struct {
+	Endpoint string `json:"endpoint" doc:"The endpoint URL of the push service"`
+	P256dh   string `json:"p256dh" doc:"The P-256 elliptic curve Diffie-Hellman public key"`
+	Auth     string `json:"auth" doc:"The authentication secret"`
+}
+
+// Register adds the routes.
+func Register(api huma.API, d Deps) {
+	tags := []string{"notifications"}
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "get_vapid_public_key", Method: http.MethodGet, Path: "/notifications/push/vapid-public-key", Tags: tags,
+		Summary: "Get Vapid Public Key", Description: "Return the VAPID public key for frontend subscription.",
+	}, func(ctx context.Context, _ *struct{}) (*struct {
+		Body struct {
+			PublicKey string `json:"public_key"`
+		}
+	}, error) {
+		out := &struct {
+			Body struct {
+				PublicKey string `json:"public_key"`
+			}
+		}{}
+		// Empty without push: the Settings page shows push as not set up on this server
+		if d.Push != nil && d.Push.Enabled() {
+			out.Body.PublicKey = d.PublicKey
+		}
+		return out, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "subscribe_push", Method: http.MethodPost, Path: "/notifications/push/subscribe", Tags: tags,
+		Summary: "Subscribe Push", Description: "Save a user's push subscription.",
+	}, func(ctx context.Context, in *struct{ Body PushSubscriptionCreate }) (*struct{ Body PushSubscription }, error) {
+		var sub q.PushSubscription
+		err := d.DB.Tx(ctx, func(tx *db.Queries) (err error) {
+			sub, err = Subscribe(ctx, tx, auth.User(ctx).ID, in.Body.Endpoint, in.Body.P256dh, in.Body.Auth, d.Clock.Now())
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body PushSubscription }{PushSubscription{
+			Endpoint: sub.Endpoint, P256dh: sub.P256dh, Auth: sub.Auth, ID: sub.ID, UserID: sub.UserID,
+			CreatedAt: sub.CreatedAt.ISO(),
+		}}, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "unsubscribe_push", Method: http.MethodDelete, Path: "/notifications/push/unsubscribe", Tags: tags,
+		Summary: "Unsubscribe Push", Description: "Remove a user's push subscription (only their own).",
+	}, func(ctx context.Context, in *struct {
+		Body struct {
+			Endpoint string `json:"endpoint"`
+		}
+	}) (*struct {
+		Body struct {
+			Success bool `json:"success"`
+		}
+	}, error) {
+		var removed int64
+		err := d.DB.Tx(ctx, func(tx *db.Queries) (err error) {
+			removed, err = tx.DeletePushSubscriptionOfUser(ctx, q.DeletePushSubscriptionOfUserParams{
+				Endpoint: in.Body.Endpoint, UserID: auth.User(ctx).ID,
+			})
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		if removed == 0 {
+			return nil, apierr.New(http.StatusNotFound, "Subscription not found", nil)
+		}
+		out := &struct {
+			Body struct {
+				Success bool `json:"success"`
+			}
+		}{}
+		out.Body.Success = true
+		return out, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "read_user_notifications", Method: http.MethodGet, Path: "/notifications/{user_id}", Tags: tags,
+		Summary: "Read User Notifications", Description: "Get notifications for a user (own data or admin).",
+	}, func(ctx context.Context, in *struct {
+		UserID     int64 `path:"user_id"`
+		Skip       int64 `query:"skip" default:"0"`
+		Limit      int64 `query:"limit" default:"50"`
+		UnreadOnly bool  `query:"unread_only" default:"false"`
+	}) (*struct{ Body []Notification }, error) {
+		if auth.User(ctx).ID != in.UserID && !auth.IsAdmin(ctx) {
+			return nil, apierr.New(http.StatusForbidden, "Not authorized", nil)
+		}
+		rows, err := List(ctx, d.DB, in.UserID, in.Skip, in.Limit, in.UnreadOnly)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]Notification, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, Of(row))
+		}
+		return &struct{ Body []Notification }{out}, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "mark_notification_read", Method: http.MethodPost, Path: "/notifications/{notification_id}/read",
+		Tags: tags, Summary: "Mark Notification Read",
+		Description: "Mark a notification as read (uses JWT-derived user identity).",
+	}, func(ctx context.Context, in *struct {
+		NotificationID int64 `path:"notification_id"`
+	}) (*struct{ Body Notification }, error) {
+		var n q.Notification
+		var found bool
+		err := d.DB.Tx(ctx, func(tx *db.Queries) (err error) {
+			n, found, err = MarkRead(ctx, tx, in.NotificationID, auth.User(ctx).ID)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			return nil, apierr.New(http.StatusNotFound, "Notification not found", nil)
+		}
+		return &struct{ Body Notification }{Of(n)}, nil
+	})
+
+	auth.LoggedIn(api, d.Auth, huma.Operation{
+		OperationID: "mark_all_read", Method: http.MethodPost, Path: "/notifications/read-all", Tags: tags,
+		Summary: "Mark All Read", Description: "Mark all notifications for the current user as read.",
+	}, func(ctx context.Context, _ *struct{}) (*struct{ Body bool }, error) {
+		err := d.DB.Tx(ctx, func(tx *db.Queries) error {
+			return tx.MarkAllNotificationsRead(ctx, auth.User(ctx).ID)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return &struct{ Body bool }{true}, nil
+	})
+}

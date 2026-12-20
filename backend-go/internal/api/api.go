@@ -17,10 +17,13 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/analytics"
 	"github.com/frankandreas/family-chore/backend-go/internal/apierr"
 	"github.com/frankandreas/family-chore/backend-go/internal/auth"
+	"github.com/frankandreas/family-chore/backend-go/internal/backup"
 	"github.com/frankandreas/family-chore/backend-go/internal/clock"
 	"github.com/frankandreas/family-chore/backend-go/internal/config"
 	"github.com/frankandreas/family-chore/backend-go/internal/db"
 	"github.com/frankandreas/family-chore/backend-go/internal/events"
+	"github.com/frankandreas/family-chore/backend-go/internal/jobs"
+	"github.com/frankandreas/family-chore/backend-go/internal/notifications"
 	"github.com/frankandreas/family-chore/backend-go/internal/photos"
 	"github.com/frankandreas/family-chore/backend-go/internal/push"
 	"github.com/frankandreas/family-chore/backend-go/internal/ratelimit"
@@ -43,10 +46,13 @@ type Deps struct {
 	Auth *auth.Auth
 	// Clock is the app's time (nil: the real one); tests fix it.
 	Clock clock.Clock
-	// Events broadcasts the live updates (nil: nobody listens).
+	// Events broadcasts the live updates and serves GET /events when it is an *events.Hub (nil, or another Broker: the
+	// stream is a Hub of its own, which only the routes of this API feed when nothing else broadcasts to it).
 	Events events.Broker
 	// Push sends notifications (nil: push is off).
 	Push push.Sender
+	// Backups makes the app's backups, for POST /backups/run (nil: that route says it can't).
+	Backups *backup.Manager
 	// UploadsDir is the folder of the task photos (empty: "uploads", relative to the working directory).
 	UploadsDir string
 	// BodyTime is how long a request's body may take to arrive (0: 2 minutes).
@@ -93,6 +99,14 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	if deps.BodyTime == 0 {
 		deps.BodyTime = DefaultBodyTime
 	}
+	// The live stream: the Hub given, or one made here (the broker itself when none was given)
+	hub, _ := deps.Events.(*events.Hub)
+	if hub == nil {
+		hub = events.NewHub(events.DefaultBuffer)
+		if deps.Events == nil {
+			deps.Events = hub
+		}
+	}
 	// slowapi's "20/minute" per client for uploads; TESTING=True switches it off, as in Python
 	var limiter *ratelimit.Limiter
 	if deps.Settings.Testing != "True" {
@@ -124,6 +138,11 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 	analytics.Register(s.api, analytics.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock})
 	photos.Register(s.api, photos.Deps{Auth: deps.Auth, Dir: deps.UploadsDir})
 	system.Register(s.api, system.Deps{DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Events: deps.Events})
+	notifications.Register(s.api, notifications.Deps{
+		DB: deps.DB, Auth: deps.Auth, Clock: deps.Clock, Push: deps.Push, PublicKey: deps.Settings.VapidPublicKey,
+	})
+	jobs.Register(s.api, jobs.RouteDeps{Auth: deps.Auth, Backups: deps.Backups})
+	events.Register(s.api, deps.Auth, hub)
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux
 }
