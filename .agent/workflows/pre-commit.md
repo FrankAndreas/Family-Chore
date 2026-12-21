@@ -15,20 +15,17 @@ Run these checks before git commit/push to catch CI failures early.
 fuser -k 8000/tcp 2>/dev/null || true
 ```
 
-1. **Backend lint (flake8)**
+1. **Backend (Go, in Docker): gofmt, vet, tests**
 ```bash
-cd /home/andreas/work/family-chore && ./venv/bin/python -m flake8 backend tests --max-line-length=120
+cd /home/andreas/work/family-chore && scripts/go-dev.sh sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test ./...'
 ```
 
-2. **Backend type check (mypy)**
+2. **Backend: generated query code is current**
 ```bash
-cd /home/andreas/work/family-chore && ./venv/bin/python -m mypy backend/
+cd /home/andreas/work/family-chore && scripts/go-dev.sh sqlc diff
 ```
 
-3. **Backend tests**
-```bash
-cd /home/andreas/work/family-chore && ./venv/bin/python -m pytest tests/ -v
-```
+3. *(no third backend step: the Python checks are gone with the Python backend)*
 
 4. **Frontend lint (ESLint)**
 ```bash

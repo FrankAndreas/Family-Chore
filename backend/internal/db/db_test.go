@@ -32,7 +32,7 @@ func open(t *testing.T) *db.DB {
 	return d
 }
 
-// dumpSchema is scripts/dump-schema.sh's normalisation of a database: one "type|name|tbl_name|sql" line per
+// dumpSchema is the former scripts/dump-schema.sh's normalisation of a database: one "type|name|tbl_name|sql" line per
 // sqlite_master row, sorted by type and name, whitespace collapsed, internals left out, and the alembic version.
 func dumpSchema(t *testing.T, conn *sql.DB) string {
 	t.Helper()
@@ -74,8 +74,8 @@ func dumpSchema(t *testing.T, conn *sql.DB) string {
 }
 
 func TestSchemaMatchesPython(t *testing.T) {
-	// testdata/python-schema.sql is what scripts/dump-schema.sh got from Python's own start-up (Alembic to head on an
-	// empty database)
+	// testdata/python-schema.sql is what scripts/dump-schema.sh (deleted with the Python backend) got from Python's own
+	// start-up (Alembic to head on an empty database)
 	want, err := os.ReadFile("testdata/python-schema.sql")
 	if err != nil {
 		t.Fatal(err)

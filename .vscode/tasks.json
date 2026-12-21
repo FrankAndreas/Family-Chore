@@ -2,44 +2,13 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Backend: Lint (flake8)",
+            "label": "Backend: gofmt, vet, tests (Go, in Docker)",
             "type": "shell",
-            "command": "./venv/bin/python -m flake8 backend tests --max-line-length=120",
+            "command": "scripts/go-dev.sh sh -c 'test -z \"$(gofmt -l .)\" && go vet ./... && go test ./...'",
             "options": {
                 "cwd": "${workspaceFolder}"
             },
             "group": "test",
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared"
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "Backend: Type Check (mypy)",
-            "type": "shell",
-            "command": "./venv/bin/python -m mypy backend/",
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "group": "test",
-            "presentation": {
-                "reveal": "always",
-                "panel": "shared"
-            },
-            "problemMatcher": []
-        },
-        {
-            "label": "Backend: Tests (pytest)",
-            "type": "shell",
-            "command": "export PYTHONPATH=${workspaceFolder} && ./venv/bin/pytest tests/ -v",
-            "options": {
-                "cwd": "${workspaceFolder}"
-            },
-            "group": {
-                "kind": "test",
-                "isDefault": true
-            },
             "presentation": {
                 "reveal": "always",
                 "panel": "shared"
@@ -91,9 +60,7 @@
         {
             "label": "🚀 Full Pre-Commit Check",
             "dependsOn": [
-                "Backend: Lint (flake8)",
-                "Backend: Type Check (mypy)",
-                "Backend: Tests (pytest)",
+                "Backend: gofmt, vet, tests (Go, in Docker)",
                 "Frontend: Lint (ESLint)",
                 "Frontend: Type Check (TypeScript)"
             ],
@@ -103,12 +70,6 @@
                 "kind": "build",
                 "isDefault": true
             }
-        },
-        {
-            "label": "Fix Python Format (autopep8)",
-            "type": "shell",
-            "command": "./venv/bin/pip install autopep8 && ./venv/bin/autopep8 --in-place --recursive --max-line-length 120 backend tests",
-            "problemMatcher": []
         }
     ]
 }

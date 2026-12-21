@@ -11,42 +11,17 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # The backend (Go): formatting, vet, tests with the race detector and the generated query code, in the dev image
+  # scripts/go-dev.sh builds locally, so CI and the laptop test in the same environment
   test-backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements-dev.txt
-      - name: Lint with flake8
-        run: |
-          # Run flake8 on backend and tests directories
-          # Enforce max line length of 120 chars
-          flake8 backend tests --count --max-line-length=120 --statistics
-      - name: Type check with mypy
-        run: |
-          mypy backend/
-      - name: Run Tests
-        run: |
-          export PYTHONPATH=$PWD
-          pytest tests/ -v
-
-  # The Go backend (backend-go/): formatting, vet, tests with the race detector and the generated query code, in the
-  # dev image scripts/go-dev.sh builds locally, so CI and the laptop test in the same environment
-  test-backend-go:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
-          context: backend-go
-          file: backend-go/dev.Dockerfile
+          context: backend
+          file: backend/dev.Dockerfile
           tags: family-chore-go-dev
           load: true
           cache-from: type=gha,scope=go-dev
@@ -54,14 +29,14 @@ jobs:
       # As the runner's user, not root, who may read and write everything: some tests take rights away
       - name: gofmt, vet and tests
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend-go \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend \
             -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
             family-chore-go-dev sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...'
       # The generated query code is committed: it must be what sqlc (the version the dev image pins) makes of the
       # queries now
       - name: sqlc diff
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend-go \
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend \
             -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
             family-chore-go-dev sqlc diff
 
@@ -89,38 +64,20 @@ jobs:
         working-directory: ./frontend
         run: npm run build
 
-  # Browser tests: Playwright starts the family hub the logins come from, the backend (fresh SQLite database) and the
-  # frontend itself (e2e/), and runs axe on every page. Twice, against the Python and the Go backend, until the Python
-  # one is removed
+  # Browser tests: Playwright starts the family hub the logins come from, the backend (fresh SQLite database; built and
+  # run in the dev image scripts/go-dev.sh builds, which has libvips) and the frontend itself (e2e/), and runs axe on
+  # every page
   test-e2e:
-    name: test-e2e (${{ matrix.backend }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        backend: [ python, go ]
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Python
-        if: matrix.backend == 'python'
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-          cache: 'pip'
-      - name: Install backend dependencies
-        if: matrix.backend == 'python'
-        run: |
-          pip install -r backend/requirements.txt
-      # The Go backend is built and run in the dev image (scripts/go-dev.sh), which has libvips
       - name: Set up Docker Buildx
-        if: matrix.backend == 'go'
         uses: docker/setup-buildx-action@v4
       - name: Build the Go dev image
-        if: matrix.backend == 'go'
         uses: docker/build-push-action@v7
         with:
-          context: backend-go
-          file: backend-go/dev.Dockerfile
+          context: backend
+          file: backend/dev.Dockerfile
           tags: family-chore-go-dev
           load: true
           cache-from: type=gha,scope=go-dev
@@ -144,31 +101,49 @@ jobs:
           cd ../e2e && npm ci
           npx playwright install --only-shell chromium
       # The backend's theme list against the installed family-hub-theme: the backend job has no frontend packages, so
-      # the test only skips there
+      # the test only skips there; here it must run
       - name: Theme list matches the package
-        if: matrix.backend == 'python'
         run: |
-          # pipefail: a failing pytest must fail the step, not the tee after it
           set -o pipefail
-          pip install -r backend/requirements-dev.txt
-          pytest tests/unit/test_themes.py -rs | tee "$RUNNER_TEMP/themes.txt"
-          ! grep -q SKIPPED "$RUNNER_TEMP/themes.txt"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src/backend \
+            -e HOME=/tmp -e GOCACHE=/tmp/go-build -e GOMODCACHE=/tmp/go-mod -e GOFLAGS=-buildvcs=false \
+            family-chore-go-dev go test -v -count=1 ./internal/themes/ | tee "$RUNNER_TEMP/themes.txt"
+          ! grep -q -- '--- SKIP' "$RUNNER_TEMP/themes.txt"
       - name: Pull the hub's image
         run: docker pull "${HUB_IMAGE:-ghcr.io/frankandreas/family-hub/backend:latest}"
       - name: Run browser tests
-        run: cd e2e && E2E_BACKEND=${{ matrix.backend }} E2E_PYTHON=python npm test
+        run: cd e2e && npm test
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.backend }}
+          name: playwright-report
           path: |
             e2e/playwright-report
             e2e/test-results
           retention-days: 7
 
+  # nas-update.sh with real containers, the switches between the former Python backend and the Go one and back
+  # (scripts/test-nas-update.sh; the other cases run on the laptop, all of them take about 20 minutes)
+  test-nas-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck --severity=warning scripts/nas-update.sh scripts/test-nas-update.sh
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: backend
+          file: backend/Dockerfile
+          tags: family-chore-backend:nas-update
+          load: true
+          cache-from: type=gha,scope=backend
+      - run: scripts/test-nas-update.sh python_to_go go_to_python crashing_go_to_python go_to_broken_go nothing_new older_compose_file
+        env:
+          GO_IMAGE: family-chore-backend:nas-update
+
   build-and-push:
-    needs: [test-backend, test-backend-go, test-frontend, test-e2e]
+    needs: [test-backend, test-frontend, test-e2e, test-nas-update]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -196,9 +171,12 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=tag
+            type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Extract metadata (Backend, Go)
+      # The same image under its trial name too, which the NAS may still have in its compose.yaml (README_DOCKER.md,
+      # "The backend image is Go"); dropped once the NAS names -backend
+      - name: Extract metadata (Backend, the name -backend-go)
         id: meta-backend-go
         uses: docker/metadata-action@v6
         with:
@@ -206,6 +184,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=tag
+            type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Extract metadata (Frontend)
@@ -223,8 +202,7 @@ jobs:
 
       - name: Build and Smoke Test
         run: |
-          # The backend runs as PUID:PGID (default 999:999, the image's user, which also owns
-          # /app/backend where missing push keys are written) and keeps its SQLite database in ./data
+          # The backend runs as PUID:PGID (default 999:999, the image's user) and keeps its SQLite database in ./data
           mkdir -p data uploads backups
           sudo chown 999:999 data uploads backups
 
@@ -264,70 +242,19 @@ jobs:
           echo "Smoke test PASSED."
           docker compose down
 
+      # One image under both names (compose's smoke test above started it)
       - name: Build and push Backend
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: backend/Dockerfile
+          context: ./backend
+          file: ./backend/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta-backend.outputs.tags }}
+          tags: |
+            ${{ steps.meta-backend.outputs.tags }}
+            ${{ steps.meta-backend-go.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      # The Go image is started before it is pushed, as the Python one is above: as 999:999 (the image's user) on a
-      # fresh data folder, with invented settings, until "backend healthcheck" answers. The build is the push step's
-      # (same cache), so the image tested is the one pushed.
-      - name: Build the Go backend image for the smoke test
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend-go
-          file: ./backend-go/Dockerfile
-          load: true
-          tags: family-chore-backend-go:smoke
-          cache-from: type=gha,scope=backend-go
-
-      - name: Smoke test the Go backend image
-        run: |
-          smoke=$(mktemp -d)
-          mkdir -p "$smoke/data" "$smoke/uploads" "$smoke/backups"
-          sudo chown -R 999:999 "$smoke"
-          docker run -d --name backend-go-smoke --user 999:999 \
-            -v "$smoke/data:/app/data" -v "$smoke/uploads:/app/uploads" -v "$smoke/backups:/app/backups" \
-            -e DATABASE_URL=sqlite:///./data/chorespec.db \
-            -e HUB_URL=http://hub.invalid:8086 -e HUB_PUBLIC_URL=https://home.invalid -e HUB_APP_KEY=chores \
-            family-chore-backend-go:smoke
-          SUCCESS=0
-          for attempt in $(seq 1 10); do
-            if docker exec backend-go-smoke backend healthcheck; then
-              SUCCESS=1
-              break
-            fi
-            echo "Waiting... (attempt $attempt/10)"
-            docker logs --tail 10 backend-go-smoke
-            sleep 3
-          done
-          if [ $SUCCESS -ne 1 ]; then
-            echo "Go smoke test FAILED."
-            docker logs backend-go-smoke
-            docker rm -f backend-go-smoke
-            exit 1
-          fi
-          echo "Go smoke test PASSED."
-          docker rm -f backend-go-smoke
-
-      # The Go backend's image: the same names and tags as the Python one, under -backend-go (the NAS switches by the
-      # image line, and back)
-      - name: Build and push Backend (Go)
-        uses: docker/build-push-action@v7
-        with:
-          context: ./backend-go
-          file: ./backend-go/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta-backend-go.outputs.tags }}
-          labels: ${{ steps.meta-backend-go.outputs.labels }}
-          cache-from: type=gha,scope=backend-go
-          cache-to: type=gha,mode=max,scope=backend-go
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
 
       - name: Build and push Frontend
         uses: docker/build-push-action@v7
@@ -342,7 +269,7 @@ jobs:
 
   # Merge Dependabot patch and minor updates once all jobs above pass; majors stay manual
   dependabot-automerge:
-    needs: [test-backend, test-backend-go, test-frontend, test-e2e, build-and-push]
+    needs: [test-backend, test-frontend, test-e2e, test-nas-update, build-and-push]
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:

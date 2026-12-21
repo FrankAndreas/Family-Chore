@@ -1,32 +1,40 @@
-# Stage 1: install runtime dependencies into a virtualenv
-FROM python:3.15-slim AS build
+# Stage 1: build the binary (cgo: SQLite, and libvips for the family hub's pictures package)
+FROM golang:1.27.5-trixie AS build
 
-ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN python -m venv /venv
-COPY backend/requirements.txt /tmp/requirements.txt
-# pip/setuptools are only needed to install; keep the bytecode pip compiles (faster startup)
-RUN /venv/bin/pip install -r /tmp/requirements.txt \
-    && /venv/bin/pip uninstall -y pip setuptools
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libvips-dev \
+    && rm -rf /var/lib/apt/lists/*
 
-# Stage 2: runtime image with only the interpreter, the virtualenv and the app
-FROM python:3.15-slim
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /backend ./cmd/backend
 
-ENV PATH=/venv/bin:$PATH \
-    PYTHONPATH=/app \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+# Stage 2: runtime image with only the libvips runtime libraries and the binary
+FROM debian:trixie-slim
 
-# Create a non-root user and the directories mounted as volumes
-RUN groupadd -r appgroup && useradd -r -g appgroup appuser && \
-    mkdir -p /app/data /app/uploads /app/backups && \
-    chown -R appuser:appgroup /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libvips42t64 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY --from=build /venv /venv
-COPY --chown=appuser:appgroup backend /app/backend
-# Precompile the app as well, since the runtime user doesn't write bytecode
-RUN python -m compileall -q /app/backend
+# Non-root user (999:999, as the Python image's) and the folders mounted as volumes.
+# Compose can run the container as another user instead (PUID/PGID, see README_DOCKER.md).
+RUN groupadd -r -g 999 appgroup && useradd -r -u 999 -g appgroup appuser && \
+    mkdir -p /app/data /app/uploads /app/backups && chown -R appuser:appgroup /app
+
+COPY --from=build /backend /usr/local/bin/backend
 
 WORKDIR /app
+# glibc's malloc: at most two arenas (instead of eight per core), so freed C memory (libvips) isn't kept in many
+ENV MALLOC_ARENA_MAX=2
+# libvips opens a file by what it holds, not by its name: an SVG or a PDF named .jpg would reach librsvg or poppler.
+# This refuses every loader that isn't meant for untrusted files (JPEG, PNG, HEIC and the like stay).
+ENV VIPS_BLOCK_UNTRUSTED=1
 USER appuser
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8000
+
+# No HEALTHCHECK here: compose decides ("backend healthcheck" answers it)
+ENTRYPOINT ["backend"]
+CMD ["serve"]
