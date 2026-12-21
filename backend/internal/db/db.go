@@ -26,8 +26,8 @@ const Head = "c3d4e5f6a7b8"
 // olderVersions are the earlier heads of Python's migrations, which Python upgrades at its start and Go does not.
 var olderVersions = []string{"3994ea1ef68c", "3f3aab4a71ed", "a1b2c3d4e5f6", "b2c3d4e5f6a7"}
 
-// create_head.sql holds the statements Alembic ran (scripts/dump-schema.sh), so a new database has the schema of one
-// Python made.
+// create_head.sql holds the statements Alembic ran (dumped by scripts/dump-schema.sh, deleted with the Python backend
+// in December 2026), so a new database has the schema of one Python made.
 //
 //go:embed create_head.sql
 var createSchema string

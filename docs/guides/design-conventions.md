@@ -64,20 +64,20 @@ Modals use `.modal-content` with a **white/light background** (`rgba(255, 255, 2
 ## 3. API & Backend Patterns
 
 ### 3.1 Schema-First Development
-- ✅ Define Pydantic request/response schemas **before** writing routes or frontend
+- ✅ Define the Go request/response structs (Huma, `backend/internal/<area>/`) **before** writing routes or frontend
 - This prevents frontend blocking and ensures API contracts are clear
 
 ### 3.2 Partial Updates
-- Use `model_dump(exclude_unset=True)` for PATCH-style updates
-- Create dedicated `*Update` schemas with all `Optional` fields
+- PATCH-style updates change only the fields the body has (pointer fields; `nil` = not sent)
+- Create dedicated `*Update` structs
 
 ### 3.3 Deep Deletion
-- ❌ Don't rely solely on SQLAlchemy `CASCADE` for audit-sensitive data
+- ❌ Don't rely solely on SQLite `ON DELETE CASCADE` for audit-sensitive data
 - ✅ Explicitly delete related records (`TaskInstance`, `Transaction`, `Notification`) before the parent entity
 - This preserves audit trail control
 
 ### 3.4 Auth Stacking
-- Use FastAPI `Depends()` chains: `get_current_admin_user` → `get_current_user`
+- Register routes with the matching `auth` wrapper (`auth.LoggedIn`, the Admin ones), never a bare handler
 - Both frontend conditional rendering AND backend route dependencies are required — never one without the other
 
 ### 3.5 Sensitive Data in Bodies
@@ -90,14 +90,13 @@ Modals use `.modal-content` with a **white/light background** (`rgba(255, 255, 2
 
 ### 4.1 Pre-Commit Checks (Mandatory)
 Every commit must pass:
-1. `flake8 backend tests --max-line-length=120`
-2. `mypy backend/`
-3. `pytest tests/ -v`
-4. `npm run lint`
-5. `npx tsc --noEmit`
+1. `scripts/go-dev.sh sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...'`
+2. `scripts/go-dev.sh sqlc diff` (the generated query code matches the queries)
+3. `npm run lint`
+4. `npx tsc --noEmit`
 
 ### 4.2 In-Memory Test Databases
-- ✅ Use `sqlite:///:memory:` with `Base.metadata.create_all()` for fresh test DBs
+- ✅ Use `apitest.New(t)`: a fresh SQLite database per test, with the schema of `create_head.sql`
 - ❌ Never depend on persistent test database files — stale schemas cause phantom failures
 
 ### 4.3 Narrow Exception Handling
@@ -109,9 +108,8 @@ Every commit must pass:
   - Use `browser_subagent` to capture screenshots
   - Verify text contrast and element visibility — linters can't catch visual bugs
 
-### 4.5 Run with PYTHONPATH
-- When running pytest from project root: `PYTHONPATH=. pytest tests/ -v`
-- Required for `backend.*` imports to resolve correctly outside containers
+### 4.5 Go Runs in Docker
+- Nothing is installed on the host: `scripts/go-dev.sh <command>` runs in `backend/` inside the dev image
 
 ---
 

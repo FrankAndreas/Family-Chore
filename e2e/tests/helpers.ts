@@ -1,9 +1,4 @@
-import path from 'node:path';
 import { expect, request as playwrightRequest, test as base, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
-
-// The Python with the backend's packages; a path is made absolute (Python warns about relative ones with "..")
-const configured = process.env.E2E_PYTHON ?? 'python3';
-export const PYTHON = configured.includes('/') ? path.resolve(configured) : configured;
 
 export const HUB = 'http://localhost:8170';
 export const FRONTEND = 'http://localhost:3150';
@@ -67,9 +62,8 @@ export async function setHubColour(request: APIRequestContext, person: { id: num
 export async function login(page: Page, person: { token: string }, path = '/'): Promise<string[]> {
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(String(e)));
-    // The Python backend has no mails and answers 404 to the Settings page's status call: the page treats that as "not set up"
     page.on('console', m => {
-        if (m.type() === 'error' && !m.location().url.endsWith('/notifications/mail/status')) errors.push(m.text());
+        if (m.type() === 'error') errors.push(m.text());
     });
     await page.context().addCookies([{ name: 'hub_session', value: person.token, url: FRONTEND }]);
     await page.goto(path);

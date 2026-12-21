@@ -3,8 +3,8 @@
 # wrong, and nights without news. Each case looks at the running image, the people in the database and the exit code.
 #   scripts/test-nas-update.sh [case...]      (default: all; the names are at the end of this file)
 # PART=2/3: only the second of three parts (they can run at once, each with a PORT of its own; all take about 20 minutes).
-# GO_IMAGE: the Go backend's image to use instead of building it (backend-go/Dockerfile); PYTHON_IMAGE: the Python one's
-# instead of building it (backend/Dockerfile); NAS_UPDATE: another script to test;
+# GO_IMAGE: the Go backend's image to use instead of building it from backend/; PYTHON_IMAGE: the Python one's instead of
+# the last one published (pulled unless already there); NAS_UPDATE: another script to test;
 # COMPOSE_V1=1: with docker-compose 1.29 (from its Docker image), as on an older DSM, instead of "docker compose". It can't
 # replace containers on Docker 25 or newer, so this needs an older one, such as the image docker:20.10-dind.
 #
@@ -56,11 +56,14 @@ take() { # <name> <image given or empty> <Dockerfile to build, from the reposito
     if [ -n "$2" ]; then docker tag "$2" "$run/$1"; else docker build -q -t "$run/$1" -f "$root/$3" "$root/$4" >/dev/null; fi
 }
 echo "== Images"
-take python "${PYTHON_IMAGE:-}" backend/Dockerfile .
-take go "${GO_IMAGE:-}" backend-go/Dockerfile backend-go
+# Python is no longer in the repository: its last image (main at 4df43ba), as installations that still run it have it
+python_image="${PYTHON_IMAGE:-ghcr.io/frankandreas/family-chore-backend@sha256:182687d26a453f7553797cd48bee510c7a141ae8124dbce3c7f2779559ec516b}"
+docker image inspect "$python_image" >/dev/null 2>&1 || docker pull -q "$python_image" >/dev/null
+take python "$python_image" "" ""
+take go "${GO_IMAGE:-}" backend/Dockerfile backend
 # Push keys, as README_DOCKER.md has them made; invented for this run. Without them the Python backend makes keys inside its
 # image, where the user of the run may not write
-vapid="$(docker run --rm "$run/python" python -m backend.generate_keys)"
+vapid="$(docker run --rm "$run/go" generate-keys)"
 # The frontend's nginx with its real settings, without the page
 nginx="$(sed -n 's/^FROM \(nginx[^ ]*\).*/\1/p' "$root/frontend/Dockerfile")"
 mkdir "$tmp/nginx"
@@ -101,11 +104,12 @@ EOF
 done
 
 # --- the healthcheck -------------------------------------------------------------------------------------------------
-# The repository's compose file and README_DOCKER.md give the line that fits both backends ("Trying the Go backend"),
-# which these cases use as the installations do
+# The repository's compose file asks "backend healthcheck" only, which the former Python image can't answer. The cases
+# start from Python or go back to it, so they take the line README_DOCKER.md gives for the way back, which fits both
+own_test='test: [ "CMD", "backend", "healthcheck" ]'
 both_test=$(grep -o 'test: \[ "CMD-SHELL", "backend healthcheck .*' "$root/README_DOCKER.md" || true)
-if [ -z "$both_test" ] || ! grep -qF "$both_test" "$root/docker-compose.yml"; then
-    echo "the healthcheck line isn't the same in README_DOCKER.md and docker-compose.yml, or is missing" >&2
+if [ -z "$both_test" ] || ! grep -qF "$own_test" "$root/docker-compose.yml"; then
+    echo "the healthcheck lines aren't in README_DOCKER.md and docker-compose.yml as this script expects" >&2
     exit 1
 fi
 
@@ -240,10 +244,11 @@ start() { # <image> <name>: the app with this backend image under this name, Ann
     rm -rf "${app:?}"/* "$app/.env" "$tmp/fault" "$tmp/calls"
     cp "$script" "$app/nas-update.sh"
     # The repository's compose file, with names, ports and a faster healthcheck of this run; the app without a hub
-    sed -e "s|ghcr.io/frankandreas/family-chore-backend:|$run/backend:|" -e "s|ghcr.io/frankandreas/family-chore-frontend:|$run/frontend:|" \
+    text="$(sed -e "s|ghcr.io/frankandreas/family-chore-backend:|$run/backend:|" -e "s|ghcr.io/frankandreas/family-chore-frontend:|$run/frontend:|" \
         -e "s|\"8080:8080\"|\"127.0.0.1:$port:8080\"|" \
         -e '/^    build:/,/^    image:/{/image:/!d}' -e 's/interval: 30s/interval: 2s/' \
-        "$root/docker-compose.yml" > "$app/compose.yaml"
+        "$root/docker-compose.yml")"
+    printf '%s\n' "${text//"$own_test"/"$both_test"}" > "$app/compose.yaml"
     printf 'PUID=%s\nPGID=%s\nCONTAINER_PREFIX=%s\n%s\n' "$(id -u)" "$(id -g)" "$run" "$vapid" > "$app/.env"
     mkdir -p "$app/data" "$app/uploads" "$app/backups"
     echo "a file of the data folder" > "$app/data/other.txt"

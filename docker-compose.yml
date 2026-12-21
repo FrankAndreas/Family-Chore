@@ -10,9 +10,9 @@
 services:
   backend:
     build:
-      context: .
-      dockerfile: backend/Dockerfile
-    # The Go backend is ghcr.io/frankandreas/family-chore-backend-go:latest: README_DOCKER.md, "Trying the Go backend"
+      context: ./backend
+    # The Go backend. Until December 2026 this name was the Python one; the NAS may still name
+    # ghcr.io/frankandreas/family-chore-backend-go:latest, the same image (README_DOCKER.md, "The backend image is Go")
     image: ghcr.io/frankandreas/family-chore-backend:latest
     container_name: ${CONTAINER_PREFIX:-chorespec}-backend
     user: "${PUID:-999}:${PGID:-999}"
@@ -22,10 +22,7 @@ services:
       - ./backups:/app/backups    # the app's own nightly backups
     environment:
       - DATABASE_URL=sqlite:///./data/chorespec.db
-      # Keys left empty: the Python backend generates a pair inside the container
-      # and loses it whenever the container is recreated (e.g. on every update);
-      # the Go backend generates none, and push stays off. Either way, set them
-      # in .env (`backend generate-keys` prints a pair).
+      # Keys left empty: push stays off. Set them in .env (`backend generate-keys` prints a pair).
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_CLAIMS_EMAIL=${VAPID_CLAIMS_EMAIL:-mailto:admin@example.com}
@@ -35,20 +32,19 @@ services:
       - HUB_URL=${HUB_URL:-}
       - HUB_PUBLIC_URL=${HUB_PUBLIC_URL:-}
       - HUB_APP_KEY=${HUB_APP_KEY:-chores}
-      # Mails through Resend (the Go backend only; the Python one has no mails): the key, and a sender on a domain
+      # Mails through Resend: the key, and a sender on a domain
       # verified at Resend, e.g. "Chores <chores@example.com>". Without both, no mails. APP_PUBLIC_URL (optional)
       # is the app's address for the link in mails; without it, mails carry no link.
       # - RESEND_API_KEY=${RESEND_API_KEY:-}
       # - MAIL_FROM=${MAIL_FROM:-}
       # - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
-      # The Go backend's soft memory cap (its garbage collector works harder near it); the Python one ignores it
+      # The backend's soft memory cap (Go's garbage collector works harder near it)
       - GOMEMLIMIT=64MiB
     restart: unless-stopped
-    # Time for the Go backend to stop (8 s) and send the mails still queued (25 s)
+    # Time for the backend to stop (8 s) and send the mails still queued (25 s)
     stop_grace_period: 40s
     healthcheck:
-      # Fits both backends: the Go image has "backend healthcheck" and no Python, the Python image the other way round
-      test: [ "CMD-SHELL", "backend healthcheck 2>/dev/null || python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")' 2>/dev/null || exit 1" ]
+      test: [ "CMD", "backend", "healthcheck" ]
       interval: 30s
       timeout: 10s
       retries: 3

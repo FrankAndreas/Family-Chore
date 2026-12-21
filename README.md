@@ -4,7 +4,7 @@
 
 ### ✅ What's Working
 
-#### Backend (FastAPI + SQLite)
+#### Backend (Go + SQLite)
 - **Database**: Fully initialized with all tables
 - **Seeded Data**: 4 roles (Admin, Contributor, Teenager, Child); the people come from the family hub
 - **API Endpoints**: All MVP endpoints implemented and tested
@@ -19,11 +19,15 @@
 ## 🚀 How to Run
 
 ### Backend Server
+The backend is Go (`backend/`). Nothing is installed on the host: `scripts/go-dev.sh` runs Go in a Docker image
+(built from `backend/dev.Dockerfile` on first use, with the libvips the photos need).
 ```bash
 cd /home/andreas/work/family-chore
-./venv/bin/uvicorn backend.main:app --reload --port 8000
+GO_DEV_ARGS="--network host -e HUB_URL=http://localhost:8086" scripts/go-dev.sh go run ./cmd/backend serve --port 8000
+scripts/go-dev.sh go test ./...          # the tests
+scripts/go-dev.sh sqlc generate          # after changing a query in backend/internal/db/queries
 ```
-**Status**: ✅ Currently running on http://localhost:8000
+The development database is `backend/sql_app.db` (`DATABASE_URL`, default `sqlite:///./sql_app.db`).
 
 ### Frontend Server
 ```bash
@@ -35,7 +39,7 @@ npm run dev
 ### Browser tests
 ```bash
 cd e2e && npm install && npx playwright install chromium
-E2E_PYTHON=../venv/bin/python npm test
+npm test
 ```
 Playwright starts its own family hub (from its Docker image, `HUB_IMAGE`, default `ghcr.io/frankandreas/family-hub/backend:latest`, `docker pull` it for a newer hub; Admin PIN 1111),
 the backend on a fresh database and the frontend, on ports of their own (8170, 8160, 3150), and runs axe on every
@@ -49,8 +53,8 @@ The family logs in at the family hub (FrankAndreas/family-hub); this app has no 
 backend asks the hub (`HUB_URL`, default `http://localhost:8086`) who is logged in and whether they may
 use the app (app key `chores`). Parents in the hub are Admin here; a parent picks each child's game role
 here. See README_DOCKER.md, "Logging in: the family hub".
-Asking the hub, and the tests' fake hub, come from family-hub's client package (`family-hub-client`, pinned to a
-commit in `backend/requirements.txt`; family-hub's `client/README.md`). A login in its last week is renewed by one
+Asking the hub, and the tests' fake hub, come from family-hub's Go module (`github.com/frankandreas/family-hub/go`, its
+version in `backend/go.mod`). A login in its last week is renewed by one
 trip through the hub (the backend's `X-Hub-Renew`, at most once a day).
 
 ---
@@ -136,14 +140,9 @@ trip through the hub (the backend's `X-Hub-Renew`, at most once a day).
 
 ```
 /home/andreas/work/family-chore/
-├── backend/
-│   ├── main.py           # FastAPI app + endpoints
-│   ├── models.py         # SQLAlchemy ORM models
-│   ├── schemas.py        # Pydantic schemas
-│   ├── crud.py           # Database operations
-│   ├── database.py       # DB connection
-│   ├── init_db.py        # Table creation
-│   └── seed_data.py      # Initial data
+├── backend/              # Go: Huma API, sqlc queries on SQLite
+│   ├── cmd/backend/      # serve, healthcheck, backup, restore, generate-keys
+│   └── internal/         # one package per area (tasks, rewards, people, jobs, ...)
 ├── frontend/
 │   ├── src/
 │   │   ├── App.tsx       # Main component
@@ -153,13 +152,12 @@ trip through the hub (the backend's `X-Hub-Renew`, at most once a day).
 │   │   └── components/
 │   │       └── Login.tsx # Login component
 │   └── package.json
-├── docs/
-│   ├── master-spec.md            # 🟢 System Truth (Latest)
-│   ├── product-requirements.md   # 🔵 Original user stories
-│   ├── guides/                   # 📖 Feature walkthroughs
-│   ├── reports/                  # 📊 Testing & QA reports
-│   └── archive/                  # 📦 Legacy/Archive
-└── chorespec_mvp.db              # SQLite database
+└── docs/
+    ├── master-spec.md            # 🟢 System Truth (Latest)
+    ├── product-requirements.md   # 🔵 Original user stories
+    ├── guides/                   # 📖 Feature walkthroughs
+    ├── reports/                  # 📊 Testing & QA reports
+    └── archive/                  # 📦 Legacy/Archive
 ```
 
 ---
@@ -279,7 +277,7 @@ curl -X POST http://localhost:8000/tasks/1/complete
 ## 📝 Notes
 
 - **Node.js Version**: 22 (required by Vite 8 / Vitest 5)
-- **Python Version**: 3.14
+- **Go Version**: 1.27, in Docker (`scripts/go-dev.sh`); the backend was Python (FastAPI) until December 2026
 - **Database**: SQLite (file-based, zero-config)
 - **CORS**: May need to enable for production
 - **Security**: PINs are stored as bcrypt hashes; legacy plaintext PINs are upgraded on next login

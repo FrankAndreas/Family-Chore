@@ -3,6 +3,9 @@
 **Librarian**: Agent-Librarian
 **Last Updated**: 2026-05-14 15:35
 
+> **December 2026:** the backend is Go (`backend/`); the Python (FastAPI) backend was removed after the NAS ran Go.
+> The entries below describe the Python era and are kept as history.
+
 ## 🧠 Global Context
 The project is a **Family Chore Gamification System** (Universal-GSD-Core). We have completed **System Polish & Hardening** (V1.4), **Negative Points**, **Email Notifications** (V1.6), **Frontend Integration**, **Analytics & Heatmaps**, and **Security Hardening**. Database schema version is **1.9**.
 

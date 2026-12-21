@@ -44,7 +44,7 @@ const SettingsPage: React.FC = () => {
         };
     }, [isPushSupported]);
 
-    // Mails need the server's Resend settings (the Go backend; Python answers 404 and has no mails).
+    // Mails need the server's Resend settings; a status call that fails counts as "not set up".
     // null: the server hasn't answered yet.
     const [mailConfigured, setMailConfigured] = useState<boolean | null>(null);
     const [isSendingTestMail, setIsSendingTestMail] = useState(false);

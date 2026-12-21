@@ -1,3 +1,0 @@
-"""
-ChoreSpec Backend Package
-"""

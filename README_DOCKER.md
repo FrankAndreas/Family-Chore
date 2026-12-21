@@ -33,12 +33,10 @@ The app runs as two containers, backend and frontend; the data lives in one SQLi
 3. **Create `.env`** with the user's IDs, the family hub and the keys, so push notifications survive updates:
    ```bash
    printf 'PUID=1031\nPGID=100\nHUB_URL=http://<NAS_IP>:8086\nHUB_PUBLIC_URL=https://home.local.<domain>\n' | sudo tee .env    # IDs from step 1
-   sudo docker run --rm ghcr.io/frankandreas/family-chore-backend:latest python -m backend.generate_keys | sudo tee -a .env
+   sudo docker run --rm ghcr.io/frankandreas/family-chore-backend:latest generate-keys | sudo tee -a .env
    sudo chmod 600 .env
    ```
-   Optionally add `VAPID_CLAIMS_EMAIL=mailto:you@example.com` (see `.env.example`). With the Go backend ([Trying the
-   Go backend](#trying-the-go-backend)) the key command is
-   `sudo docker run --rm ghcr.io/frankandreas/family-chore-backend-go:latest generate-keys | sudo tee -a .env`.
+   Optionally add `VAPID_CLAIMS_EMAIL=mailto:you@example.com` (see `.env.example`).
 4. **Start** with `sudo docker-compose up -d` (or as a Container Manager project on this folder) and
    log in as described in [Logging in](#logging-in-the-family-hub).
 
@@ -75,11 +73,10 @@ then update. Before the first login, make sure every person exists in the hub wi
 parent if they're Admin here and as a child otherwise, and is ticked: each is linked to that hub
 person at the first login, and only then, so their points stay theirs.
 
-### Mails (Go backend)
+### Mails
 
-The Go backend can also send the daily reminder and the approval requests by e-mail, through [Resend](https://resend.com)
-(the Python backend sends none). Mails do not depend on push: a person with an address gets them either way, in their
-language.
+The backend can also send the daily reminder and the approval requests by e-mail, through [Resend](https://resend.com).
+Mails do not depend on push: a person with an address gets them either way, in their language.
 
 1. At Resend, verify a domain and make an API key.
 2. In `.env`, set `RESEND_API_KEY` and `MAIL_FROM` (a sender on that domain, e.g. `Chores <chores@example.com>`); both are
@@ -94,9 +91,9 @@ language.
    in the hub lose theirs here (and switching it off again doesn't bring it back); confirm the addresses in the hub first.
 5. Mails go only to people with the notifications switch on (Settings → "Enable notifications") and an address.
 6. Apply the `.env` and `compose.yaml` changes with `sudo /volume1/docker/chorespec/nas-update.sh --force` (never
-   `docker compose up`, as in "Trying the Go backend").
+   `docker compose up`).
 7. Check in Settings: **Send test mail** sends one to your own address (at most 5 a day). Settings says "Mails are not set up on this
-   server" when the key or sender is missing (or the backend is Python).
+   server" when the key or sender is missing.
 
 ---
 
@@ -159,8 +156,9 @@ sudo docker-compose up -d
 
 ## Automatic Updates
 
-`scripts/nas-update.sh` (`scripts/test-nas-update.sh` tests it with real containers of both backends) backs up the
-database, pulls the images and, if there is a new one, installs it. Run nightly by DSM's Task Scheduler, it:
+`scripts/nas-update.sh` (`scripts/test-nas-update.sh` tests it with real containers of the backend and the former
+Python one) backs up the database, pulls the images and, if there is a new one, installs it. Run nightly by DSM's Task
+Scheduler, it:
 
 1. backs up the database to `db-backups/` (`chorespec-<time>.sqlite.gz`) through the running backend, with SQLite's
    online-backup API, so the copy is consistent while the family uses the app. It keeps at least the newest 5 and
@@ -171,11 +169,12 @@ database, pulls the images and, if there is a new one, installs it. Run nightly 
    nothing), then recreates the containers and waits up to 5 minutes until the backend is healthy, logging to
    `logs/update.log`,
 4. **rolls back by itself** if it doesn't get healthy: the previous images and the database from just before come back,
-   also between the Python and the Go backend, and the script still ends with an error, so Task Scheduler's mail tells
+   also between the former Python backend and the Go one, and the script still ends with an error, so Task Scheduler's
+   mail tells
    you. A run that was cut off (a power cut) is finished or undone by the next one.
 
-The backup and the health check ask the backend itself: with `backend backup -` in the Go image, with Python in the
-Python one, so the script works with either. The compose file and `.env` are deployment-owned: it finds the compose file
+The backup and the health check ask the backend itself: with `backend backup -`, or with Python in the former Python
+image, so the script works with either. The compose file and `.env` are deployment-owned: it finds the compose file
 by its usual names (`compose.yaml`, `docker-compose.yml`, ...) and never changes it or `.env`. It also removes dangling
 (untagged) Docker images to save space, including those of other projects on the NAS. Backups and logs are readable by
 root only.
@@ -207,14 +206,14 @@ Only needed when the script says so: its own rollback failed too, and `db-backup
 deleted, the script updates nothing). Or when you simply want the previous version back. First **disable the scheduled
 task**, otherwise the next night installs the same version again. The failure message names the image ids from before
 the update and the database backup. The image from before is always kept as `<the image named in compose.yaml>:previous`:
-during the Go trial that is `…/family-chore-backend-go:previous`, even when it is the Python image.
+while `compose.yaml` names `…/family-chore-backend-go`, that is `…/family-chore-backend-go:previous`.
 
 ```bash
 cd /volume1/docker/chorespec
 ```
 
-1. If the update was the switch to Go (or back), first put the `image` line of the `backend` part of `compose.yaml` back
-   to what it was before, so compose names the image you are going back to.
+1. If the update changed the backend's image name (or was the switch from or back to Python), first put the `image`
+   line of the `backend` part of `compose.yaml` back to what it was before, so compose names the image you are going back to.
 2. Give the images from before the names `compose.yaml` uses. Take the ids from the message, or the `:previous` names
    (use the backend name as `compose.yaml` now says it):
    ```bash
@@ -223,13 +222,13 @@ cd /volume1/docker/chorespec
    ```
 3. Only if the message says the database must come back (the new version may have changed it; what was entered since
    is lost, but the script keeps that as `db-backups/undone-*.gz`): stop the backend, then put the named backup back
-   through the Go image, which has the `restore` command (it refuses a file that isn't a ChoreSpec database). It works for
-   both backends, as they share the file. Use the PUID:PGID from `.env`:
+   through the backend image's `restore` command (it refuses a file that isn't a ChoreSpec database). It works for
+   the former Python backend too, as they share the file. Use the PUID:PGID from `.env`:
    ```bash
    sudo docker-compose stop backend
    sudo gzip -dc db-backups/<the backup from the message> | sudo docker run --rm -i -u <PUID>:<PGID> \
        -v "$PWD/data:/app/data" -e DATABASE_URL=sqlite:///./data/chorespec.db \
-       ghcr.io/frankandreas/family-chore-backend-go:latest restore -
+       ghcr.io/frankandreas/family-chore-backend:latest restore -
    ```
 4. Start, then delete the markers so the script runs again:
    ```bash
@@ -260,19 +259,52 @@ compose file on the NAS. The compose file and `.env` belong to your deployment a
   `sudo` and never stored, shown or logged.
 - `.deploy.env` is gitignored, so your NAS address stays out of the repository.
 
-## Trying the Go backend
+## The backend image is Go
 
-The Go backend (`backend-go/`) is a drop-in for the Python one: the same API, the same database file
+Since December 2026 the backend is Go (`backend/`); until then it was Python (FastAPI). It uses the same database file
 (`data/chorespec.db`), the same `data/`, `uploads/` and `backups/` folders, the same environment variables and the same
-frontend. Nothing is converted, so you can switch to it and back. It needs far less memory. It is published as
-`ghcr.io/frankandreas/family-chore-backend-go:latest` next to `…/family-chore-backend:latest` (Python), which stays the
-default until you switch.
+frontend, and far less memory. `ghcr.io/frankandreas/family-chore-backend:latest` is the Go image now, and so is
+`…/family-chore-backend-go:latest`, the name it had while it was tried out: CI publishes the one image under both names.
 
-### What changes
+### The name in compose.yaml
 
-The Go backend has to be at the database's last schema version (Alembic `c3d4e5f6a7b8`, which every Python image of
-`main` makes at its start); with another version it refuses to start, and the script puts Python back. Everything else
-that differs is listed under "Deliberate differences" in
+An installation that switched during the trial names `…/family-chore-backend-go:latest`; it keeps getting updates. To
+move to the final name, change the `image` line of the `backend` part of `compose.yaml` and run the script (never
+`docker compose up`: it doesn't pull, and starts the image it already has):
+```yaml
+    image: ghcr.io/frankandreas/family-chore-backend:latest
+```
+```bash
+sudo /volume1/docker/chorespec/nas-update.sh     # "Update complete, backend healthy"
+```
+Once no installation names `backend-go` any more, CI stops publishing that name.
+
+The healthcheck can stay the line that fits both backends (below), or become the Go one of `docker-compose.yml`
+(`test: [ "CMD", "backend", "healthcheck" ]`).
+
+### Coming from the Python backend
+
+An installation that still runs the Python image: **disable the scheduled task first**, then
+
+1. Make sure the database is at Python's last schema version (Alembic `c3d4e5f6a7b8`): the last Python images bring it
+   there at their start. With another version the Go backend refuses to start, and the script puts Python back.
+2. Copy the current `scripts/nas-update.sh` into the app folder **before changing anything else** (or use
+   `scripts/deploy-nas.sh`, which copies it and runs the update). An older script can't back up or restore a database
+   through the Go image, which has no Python.
+3. In `compose.yaml`, use this healthcheck test, which fits both backends, add `- GOMEMLIMIT=64MiB` under `environment`
+   and `stop_grace_period: 40s` to the backend, then run `sudo /volume1/docker/chorespec/nas-update.sh --force` (still Python):
+   ```yaml
+         test: [ "CMD-SHELL", "backend healthcheck 2>/dev/null || python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")' 2>/dev/null || exit 1" ]
+   ```
+4. Put `image: ghcr.io/frankandreas/family-chore-backend:latest` in the `backend` part and run the script again. If the
+   backend isn't healthy within 5 minutes, the script puts Python and the database back by itself and ends with "rolled
+   back to the previous version"; then put the Python image line back (see below) before enabling the task again.
+5. Enable the scheduled task again, and check: logging in through the hub at home and from outside, a task with a photo
+   from an iPhone (HEIC), a review with points, a reward, push, mails (if set up), memory
+   (`sudo docker stats --no-stream chorespec-backend`: about 45 MiB at rest, 50-60 MiB after uploads; Python used about
+   121 and 199), and the next morning `logs/update.log` ("Up to date", no "FAILED").
+
+What differs from Python is listed under "Deliberate differences" in
 [`docs/superpowers/specs/2026-12-19-go-backend-design.md`](docs/superpowers/specs/2026-12-19-go-backend-design.md). The
 ones you may notice:
 
@@ -281,74 +313,24 @@ ones you may notice:
   Installation step 3 and set them in `.env` to get push back.
 - **HEIC photos from iPhones work** (Python refused them), and photos are turned upright by their EXIF orientation.
 - **The app's day is the family's day** (the time zone in Settings): the day's tasks are made at midnight, streaks
-  and weekly tasks follow that date, the analytics count by it, the reminder goes out at 07:00 and the nightly backup in `backups/` runs at 02:00.
-  Python counted the UTC day, so its tasks only appeared at 01:00 or 02:00 (in winter or summer) or at a restart.
-- **Mails through Resend** exist only in Go (see "Mails"); the backend's stop grace is 40 s in compose (`stop_grace_period`).
+  and weekly tasks follow that date, the analytics count by it, the reminder goes out at 07:00 and the nightly backup in
+  `backups/` runs at 02:00. Python counted the UTC day, so its tasks only appeared at 01:00 or 02:00 (in winter or summer)
+  or at a restart.
+- **Mails through Resend** (see "Mails"); Python had none.
 - **Settings come from the environment only**: a `.env` file inside the image is not read (compose passes the variables).
-- **Memory**: about 45 MiB in `docker stats` at rest and 50-60 MiB after photo uploads (Python: about 121 and 199 MiB).
-  The process's own memory is about 10 and 20 MiB; the rest is the binary and the photo libraries mapped from files.
 
-### The switch
+### The way back to Python
 
-On the NAS, in this order. **Disable the scheduled task first** and enable it again at the end.
-
-1. Merge the branch and wait until CI on `main` is green: that publishes the `family-chore-backend-go` image.
-2. On GitHub, **Packages → family-chore-backend-go → Package settings → Change visibility → Public** (a new package is
-   private, so `docker pull` would be denied).
-3. Make sure the database is at the last schema version: the Python image of `main` brings it there when it starts, so
-   update the Python backend first (the nightly task, or step 5's `--force` run, does).
-4. Copy the current `scripts/nas-update.sh` into `/volume1/docker/chorespec` **before changing anything else**. The old
-   script can't back up or restore a database through the Go image, which has no Python.
-   - With `scripts/deploy-nas.sh`: it copies the script and runs the update as well, so use it for the runs in steps 5
-     and 6 (`scripts/deploy-nas.sh --force`, then `scripts/deploy-nas.sh`), after editing `compose.yaml` on the NAS. It
-     shows the script's diff and asks before uploading.
-   - By hand: copy the script, then
-     ```bash
-     sudo chmod +x /volume1/docker/chorespec/nas-update.sh
-     ```
-5. In `compose.yaml`, swap the test under the backend's `healthcheck` for this one, which fits both backends (the image
-   line stays), and add the soft memory limit to the list under `environment` (both are in the repository's
-   `docker-compose.yml`):
-   ```yaml
-         test: [ "CMD-SHELL", "backend healthcheck 2>/dev/null || python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/\")' 2>/dev/null || exit 1" ]
-   ```
-   ```yaml
-         - GOMEMLIMIT=64MiB
-   ```
-   Run the script with `--force`, so that the containers are made again with the new lines (still Python): it should end
-   with "Update complete, backend healthy" (by hand, or with `scripts/deploy-nas.sh --force`).
-   ```bash
-   sudo /volume1/docker/chorespec/nas-update.sh --force
-   ```
-6. Put the Go image in the `image` line of the `backend` part, and run the script again. **Never `docker compose up`**
-   here: it doesn't pull, and starts the old image it already has. The script backs up the database through the Python
-   backend that still runs, stops it, backs up once more, installs the Go one and waits for it; if it isn't healthy within
-   5 minutes, it puts Python and the database back by itself and ends with "rolled back to the previous version, which is
-   healthy".
-   ```yaml
-       image: ghcr.io/frankandreas/family-chore-backend-go:latest
-   ```
-   ```bash
-   sudo /volume1/docker/chorespec/nas-update.sh     # "Update complete, backend healthy"
-   ```
-7. If the script ended with "rolled back to the previous version", put the Python `image` line back before going on, or
-   the scheduled task tries Go again every night (a short outage and a failure mail each time); `logs/update.log` says
-   why. Otherwise enable the scheduled task again, and go through the checklist:
-   - [ ] Log in through the hub, at home and from outside.
-   - [ ] A child completes a task with a photo taken on an iPhone (HEIC), and the photo shows in the task.
-   - [ ] A parent opens the review queue, sees it, approves it, and the points arrive (also on a second device).
-   - [ ] A child redeems a reward, and the points go down.
-   - [ ] Push: switch it on in Settings on a phone and trigger one (e.g. a task for review); it arrives.
-   - [ ] Mails (if set up, see "Mails"): Settings → **Send test mail** arrives, and a task for review mails the parents.
-   - [ ] Memory: `sudo docker stats --no-stream chorespec-backend` shows about 45 MiB at rest and 50-60 MiB after
-     uploads, well under what Python used (about 121 and 199 MiB).
-   - [ ] The next morning, `logs/update.log`: "Up to date" and no "FAILED".
-
-**The way back**: put the Python image line back (`image: ghcr.io/frankandreas/family-chore-backend:latest`) and run
-`sudo /volume1/docker/chorespec/nas-update.sh`. The database stays as it is, and the backup from just before the switch
-is in `db-backups/`. The script backs up through the Go backend that is still running (`backend backup -`), and an
-unhealthy update in either direction is rolled back by it. Python and Go share the database file, so nothing is
-converted; the photos stay in `uploads/`.
+The last Python image is kept by its digest (`main` at `4df43ba`, the last commit with Python). Python and Go share the
+database file, so nothing is converted, and the photos stay in `uploads/`. Python has no mails and counts the UTC day.
+Use the healthcheck test that fits both (above), put this `image` line in the `backend` part, and run
+`sudo /volume1/docker/chorespec/nas-update.sh`:
+```yaml
+    image: ghcr.io/frankandreas/family-chore-backend@sha256:182687d26a453f7553797cd48bee510c7a141ae8124dbce3c7f2779559ec516b
+```
+The script backs up through the Go backend that is still running (`backend backup -`), and an unhealthy update in
+either direction is rolled back by it. Disable the scheduled task while Python runs: the digest never changes, so there
+are no updates to wait for.
 
 What happens otherwise:
 

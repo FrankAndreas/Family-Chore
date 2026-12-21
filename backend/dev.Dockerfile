@@ -1,4 +1,4 @@
-# Development image for the Go backend (backend-go/): Go toolchain, libvips headers (the pictures package of the family
+# Development image for the Go backend (backend/): Go toolchain, libvips headers (the pictures package of the family
 # hub's Go module needs them) and sqlc.
 # Built by scripts/go-dev.sh and by CI, so tests run in the same environment everywhere.
 FROM golang:1.27.5-trixie

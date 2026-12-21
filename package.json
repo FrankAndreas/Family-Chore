@@ -3,11 +3,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "lint:backend": "cd backend && flake8 . --max-line-length=120",
     "lint:frontend": "cd frontend && npm run lint",
-    "typecheck:backend": "mypy backend/",
     "typecheck:frontend": "cd frontend && npx tsc --noEmit",
-    "test:backend": "pytest tests/ -v",
+    "test:backend": "scripts/go-dev.sh go test ./...",
     "precommit": "npm run lint:frontend && npm run typecheck:frontend",
     "prepare": "git config core.hooksPath .githooks || true"
   },
