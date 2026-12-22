@@ -174,19 +174,6 @@ jobs:
             type=sha
             type=raw,value=latest,enable={{is_default_branch}}
 
-      # The same image under its trial name too, which the NAS may still have in its compose.yaml (README_DOCKER.md,
-      # "The backend image is Go"); dropped once the NAS names -backend
-      - name: Extract metadata (Backend, the name -backend-go)
-        id: meta-backend-go
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.LOWERCASE_REPO }}-backend-go
-          tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha
-            type=raw,value=latest,enable={{is_default_branch}}
-
       - name: Extract metadata (Frontend)
         id: meta-frontend
         uses: docker/metadata-action@v6
@@ -251,7 +238,6 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ steps.meta-backend.outputs.tags }}
-            ${{ steps.meta-backend-go.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend

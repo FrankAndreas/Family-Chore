@@ -205,8 +205,8 @@ If the GitHub repository is private, log in to the registry once **as root**, si
 Only needed when the script says so: its own rollback failed too, and `db-backups/UNDO-FAILED.txt` exists (until it is
 deleted, the script updates nothing). Or when you simply want the previous version back. First **disable the scheduled
 task**, otherwise the next night installs the same version again. The failure message names the image ids from before
-the update and the database backup. The image from before is always kept as `<the image named in compose.yaml>:previous`:
-while `compose.yaml` names `…/family-chore-backend-go`, that is `…/family-chore-backend-go:previous`.
+the update and the database backup. The image from before is always kept as `<the image named in compose.yaml>:previous`,
+e.g. `…/family-chore-backend:previous`.
 
 ```bash
 cd /volume1/docker/chorespec
@@ -263,21 +263,19 @@ compose file on the NAS. The compose file and `.env` belong to your deployment a
 
 Since December 2026 the backend is Go (`backend/`); until then it was Python (FastAPI). It uses the same database file
 (`data/chorespec.db`), the same `data/`, `uploads/` and `backups/` folders, the same environment variables and the same
-frontend, and far less memory. `ghcr.io/frankandreas/family-chore-backend:latest` is the Go image now, and so is
-`…/family-chore-backend-go:latest`, the name it had while it was tried out: CI publishes the one image under both names.
+frontend, and far less memory. `ghcr.io/frankandreas/family-chore-backend:latest` is the Go image now.
 
 ### The name in compose.yaml
 
-An installation that switched during the trial names `…/family-chore-backend-go:latest`; it keeps getting updates. To
-move to the final name, change the `image` line of the `backend` part of `compose.yaml` and run the script (never
-`docker compose up`: it doesn't pull, and starts the image it already has):
+During the trial the Go image was also published as `…/family-chore-backend-go`. That name gets no updates any more: an
+installation that still names it must change the `image` line of the `backend` part of `compose.yaml` and run the script
+(never `docker compose up`: it doesn't pull, and starts the image it already has):
 ```yaml
     image: ghcr.io/frankandreas/family-chore-backend:latest
 ```
 ```bash
 sudo /volume1/docker/chorespec/nas-update.sh     # "Update complete, backend healthy"
 ```
-Once no installation names `backend-go` any more, CI stops publishing that name.
 
 The healthcheck can stay the line that fits both backends (below), or become the Go one of `docker-compose.yml`
 (`test: [ "CMD", "backend", "healthcheck" ]`).
