@@ -11,8 +11,7 @@ services:
   backend:
     build:
       context: ./backend
-    # The Go backend. Until December 2026 this name was the Python one; the NAS may still name
-    # ghcr.io/frankandreas/family-chore-backend-go:latest, the same image (README_DOCKER.md, "The backend image is Go")
+    # The Go backend. Until December 2026 this name was the Python one (README_DOCKER.md, "The backend image is Go")
     image: ghcr.io/frankandreas/family-chore-backend:latest
     container_name: ${CONTAINER_PREFIX:-chorespec}-backend
     user: "${PUID:-999}:${PGID:-999}"
