@@ -138,7 +138,7 @@ jobs:
           tags: family-chore-backend:nas-update
           load: true
           cache-from: type=gha,scope=backend
-      - run: scripts/test-nas-update.sh python_to_go go_to_python crashing_go_to_python go_to_broken_go nothing_new older_compose_file
+      - run: scripts/test-nas-update.sh python_to_go go_to_python crashing_go_to_python backend_ends_during_the_backup go_to_broken_go nothing_new older_compose_file
         env:
           GO_IMAGE: family-chore-backend:nas-update
 
