@@ -252,11 +252,10 @@ start() { # <image> <name>: the app with this backend image under this name, Ann
     cp "$script" "$app/nas-update.sh"
     # The repository's compose file, with names, ports and a faster healthcheck of this run; the app without a hub
     text="$(sed -e "s|ghcr.io/frankandreas/family-chore-backend:|$run/backend:|" -e "s|ghcr.io/frankandreas/family-chore-frontend:|$run/frontend:|" \
-        -e "s|\"8080:8080\"|\"127.0.0.1:$port:8080\"|" \
         -e '/^    build:/,/^    image:/{/image:/!d}' -e 's/interval: 30s/interval: 2s/' \
         "$root/docker-compose.yml")"
     printf '%s\n' "${text//"$own_test"/"$both_test"}" > "$app/compose.yaml"
-    printf 'PUID=%s\nPGID=%s\nCONTAINER_PREFIX=%s\n%s\n' "$(id -u)" "$(id -g)" "$run" "$vapid" > "$app/.env"
+    printf 'PUID=%s\nPGID=%s\nPORT=127.0.0.1:%s\nCONTAINER_PREFIX=%s\n%s\n' "$(id -u)" "$(id -g)" "$port" "$run" "$vapid" > "$app/.env"
     mkdir -p "$app/data" "$app/uploads" "$app/backups"
     echo "a file of the data folder" > "$app/data/other.txt"
     publish python backend; publish go backend-go; publish frontend-one frontend

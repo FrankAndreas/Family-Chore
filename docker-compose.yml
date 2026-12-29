@@ -34,9 +34,9 @@ services:
       # Mails through Resend: the key, and a sender on a domain
       # verified at Resend, e.g. "Chores <chores@example.com>". Without both, no mails. APP_PUBLIC_URL (optional)
       # is the app's address for the link in mails; without it, mails carry no link.
-      # - RESEND_API_KEY=${RESEND_API_KEY:-}
-      # - MAIL_FROM=${MAIL_FROM:-}
-      # - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - MAIL_FROM=${MAIL_FROM:-}
+      - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
       # The backend's soft memory cap (Go's garbage collector works harder near it)
       - GOMEMLIMIT=64MiB
     restart: unless-stopped
@@ -56,7 +56,7 @@ services:
     image: ghcr.io/frankandreas/family-chore-frontend:latest
     container_name: ${CONTAINER_PREFIX:-chorespec}-frontend
     ports:
-      - "8080:8080"
+      - "${PORT:-8080}:8080"
     depends_on:
       - backend
     restart: unless-stopped
