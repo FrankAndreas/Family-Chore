@@ -130,6 +130,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --severity=warning scripts/nas-update.sh scripts/test-nas-update.sh
+      # The script that brings the compose file to the NAS, with a folder in the NAS's place
+      - run: shellcheck --severity=warning scripts/deploy-nas.sh scripts/test-deploy-nas.sh
+      - run: scripts/test-deploy-nas.sh
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:

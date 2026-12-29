@@ -23,8 +23,8 @@ The app runs as two containers, backend and frontend; the data lives in one SQLi
    ```
    Skip this step to run as the image's built-in user instead (999:999).
 2. **Prepare the folder.** Create the app folder (e.g. `/volume1/docker/chorespec`), upload
-   `docker-compose.yml` into it **renamed to `compose.yaml`**, and change the port in it if 8080
-   is taken. Then create the data folders, owned by the app's user:
+   `docker-compose.yml` into it **renamed to `compose.yaml`** (if port 8080 is taken, put another
+   one in `.env` as `PORT`). Then create the data folders, owned by the app's user:
    ```bash
    cd /volume1/docker/chorespec
    sudo mkdir -p data uploads backups
@@ -51,7 +51,7 @@ The folders hold everything worth keeping: `data/` (database), `uploads/` (task 
 
 ### Access the App
 Open your browser and navigate to:
-`http://<YOUR_NAS_IP>:8080` (or the port you set in `compose.yaml`).
+`http://<YOUR_NAS_IP>:8080` (or the `PORT` you set in `.env`).
 
 ### Logging in: the family hub
 The app has no PINs of its own: the family logs in at the family hub (FrankAndreas/family-hub), which
@@ -81,16 +81,16 @@ Mails do not depend on push: a person with an address gets them either way, in t
 1. At Resend, verify a domain and make an API key.
 2. In `.env`, set `RESEND_API_KEY` and `MAIL_FROM` (a sender on that domain, e.g. `Chores <chores@example.com>`); both are
    needed. `APP_PUBLIC_URL` (e.g. `https://chores.local.<domain>`) is optional: without it, mails carry no link.
-3. Uncomment the three lines in the backend's `environment:` in `compose.yaml` (a value only in `.env` doesn't reach the
-   container; see `docker-compose.yml`), and set `stop_grace_period: 40s` on the backend, so a mail still queued is sent
-   when the container stops (the backend needs 8 s to stop and waits up to 25 s for mails).
+3. If your `compose.yaml` is older than December 2026, bring it up to date with `scripts/deploy-nas.sh`: it passes the
+   three values on and gives the backend 40 s to stop, so a mail still queued is sent (it needs 8 s and waits up to 25 s
+   for mails).
 4. In the family hub's **Einstellungen → Apps**, the chores tile has a "share e-mail" switch: with it on, the hub's
    address of each person is used here and shown read-only in Settings ("From the family hub"). Without it, everyone
    enters their own address in Settings.
    **Careful:** switching "share e-mail" on replaces the addresses typed in chore. People without a confirmed address
    in the hub lose theirs here (and switching it off again doesn't bring it back); confirm the addresses in the hub first.
 5. Mails go only to people with the notifications switch on (Settings → "Enable notifications") and an address.
-6. Apply the `.env` and `compose.yaml` changes with `sudo /volume1/docker/chorespec/nas-update.sh --force` (never
+6. Apply the change with `sudo /volume1/docker/chorespec/nas-update.sh --force` (never
    `docker compose up`).
 7. Check in Settings: **Send test mail** sends one to your own address (at most 5 a day). Settings says "Mails are not set up on this
    server" when the key or sender is missing.
@@ -239,7 +239,7 @@ cd /volume1/docker/chorespec
 5. Enable the scheduled task again only once the `image` line names the version you want every night.
 
 ### Deploying from your computer
-To install the latest version right away, or to roll out a new version of `nas-update.sh`, run from a
+To install the latest version right away, or to roll out a new `nas-update.sh` or compose file, run from a
 checkout of this repository:
 
 ```bash
@@ -247,9 +247,13 @@ cp .deploy.env.example .deploy.env   # once; then set NAS_HOST and NAS_DIR in it
 scripts/deploy-nas.sh
 ```
 
-It shows how the NAS's `nas-update.sh` differs from the repository's, uploads it after you confirm, and
-runs the update. Add `--force` to restart the app even without a new version, e.g. after editing the
-compose file on the NAS. The compose file and `.env` belong to your deployment and are never copied.
+It shows how the NAS's `nas-update.sh` and `compose.yaml` differ from this repository's files, replaces each only after
+you confirm, and runs the update. The old compose file stays beside the new one as `compose.yaml.before-<time>`.
+
+**Keep what is special about your installation in the NAS's `.env`** (ports, folders, keys): the script never copies or
+shows that file. A change made by hand in `compose.yaml` shows up in the differences as a line with `-` and is gone once
+you confirm; answer `N` to keep the file as it is. `--yes` asks nothing and leaves a `compose.yaml` that differs alone;
+`--force` restarts the app even without a new version, e.g. after editing `.env`.
 
 - **SSH** must be enabled on the NAS (**Control Panel → Terminal & SNMP → Enable SSH**). Connect once by
   hand (`ssh user@<NAS_IP>`) to verify and accept the NAS's host key; the script never accepts unknown keys.
