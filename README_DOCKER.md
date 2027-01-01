@@ -73,6 +73,12 @@ then update. Before the first login, make sure every person exists in the hub wi
 parent if they're Admin here and as a child otherwise, and is ticked: each is linked to that hub
 person at the first login, and only then, so their points stay theirs.
 
+### The family hub's wall (optional)
+The hub's screen on the wall (`/wall`) can show today's chores. Nobody is logged in there, so
+the hub shows a key: put the same `WALL_KEY` (made with `openssl rand -hex 32`) into this app's `.env` and the hub's,
+add `CHORES_URL=http://<NAS_IP>:8080` (this app's port) to the hub's, and restart both. The key opens only `/api/wall`:
+who still has which chore today, with their colour, at home only. Empty: off.
+
 ### Mails
 
 The backend can also send the daily reminder and the approval requests by e-mail, through [Resend](https://resend.com).

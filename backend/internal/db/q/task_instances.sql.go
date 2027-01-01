@@ -263,6 +263,58 @@ func (q *Queries) ListAllPending(ctx context.Context, dueTime stored.Time) ([]Li
 	return items, nil
 }
 
+const listDayForWall = `-- name: ListDayForWall :many
+SELECT users.id AS user_id, users.nickname, users.color, tasks.name AS task, task_instances.status
+FROM task_instances
+JOIN tasks ON tasks.id = task_instances.task_id
+JOIN users ON users.id = task_instances.user_id
+WHERE task_instances.due_time >= ? AND task_instances.due_time < ? AND users.is_active = 1
+ORDER BY users.nickname COLLATE NOCASE, users.id, task_instances.due_time, task_instances.id
+`
+
+type ListDayForWallParams struct {
+	DueTime   stored.Time
+	DueTime_2 stored.Time
+}
+
+type ListDayForWallRow struct {
+	UserID   int64
+	Nickname string
+	Color    sql.NullString
+	Task     string
+	Status   string
+}
+
+// Everything due on a day (from, to) of the people who have the app, for the wall: by person, in the day's order.
+func (q *Queries) ListDayForWall(ctx context.Context, arg ListDayForWallParams) ([]ListDayForWallRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDayForWall, arg.DueTime, arg.DueTime_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDayForWallRow
+	for rows.Next() {
+		var i ListDayForWallRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Nickname,
+			&i.Color,
+			&i.Task,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInReview = `-- name: ListInReview :many
 SELECT task_instances.id, task_instances.task_id, task_instances.user_id, task_instances.due_time, task_instances.completed_at, task_instances.status, task_instances.completion_photo_url, tasks.id, tasks.name, tasks.description, tasks.base_points, tasks.assigned_role_id, tasks.schedule_type, tasks.default_due_time, tasks.recurrence_min_days, tasks.recurrence_max_days, tasks.requires_photo_verification, users.id, users.role_id, users.nickname, users.current_points, users.lifetime_points, users.current_goal_reward_id, users.email, users.notifications_enabled, users.preferred_language, users.current_streak, users.last_task_date, users.hub_id, users.is_active, users.theme, users.color, roles.id, roles.name, roles.multiplier_value
 FROM task_instances

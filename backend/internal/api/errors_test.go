@@ -104,7 +104,7 @@ func TestEveryRouteButTheHubLinkIsBehindTheLogin(t *testing.T) {
 	s.Do("GET", "/openapi.json", nil).Decode(&doc)
 	checked := 0
 	for path, operations := range doc.Paths {
-		if path == "/" || path == "/hub" || path == "/openapi.json" {
+		if path == "/" || path == "/hub" || path == "/openapi.json" || path == "/wall" { // /wall: by its key, TestWallNeedsTheKeyAtHome
 			continue
 		}
 		for method := range operations {
