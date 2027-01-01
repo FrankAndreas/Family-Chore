@@ -36,6 +36,8 @@ type Settings struct {
 	MailOutbox string
 	// AppPublicURL is APP_PUBLIC_URL, the address the family opens the app at; without it mails carry no link.
 	AppPublicURL string
+	// WallKey is WALL_KEY, by which the family hub gets today's chores for its wall; empty: nobody does.
+	WallKey string
 }
 
 // ErrNotSQLite is Python's refusal of any other DATABASE_URL.
@@ -59,6 +61,7 @@ func Load() (Settings, error) {
 		MailFrom:         get("MAIL_FROM", ""),
 		MailOutbox:       get("MAIL_OUTBOX", ""),
 		AppPublicURL:     get("APP_PUBLIC_URL", ""),
+		WallKey:          strings.TrimSpace(get("WALL_KEY", "")),
 	}
 	if !strings.HasPrefix(s.DatabaseURL, "sqlite:///") {
 		return Settings{}, ErrNotSQLite

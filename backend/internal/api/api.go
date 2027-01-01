@@ -35,6 +35,7 @@ import (
 	"github.com/frankandreas/family-chore/backend-go/internal/themes"
 	"github.com/frankandreas/family-chore/backend-go/internal/transactions"
 	"github.com/frankandreas/family-chore/backend-go/internal/users"
+	"github.com/frankandreas/family-chore/backend-go/internal/wall"
 )
 
 // Deps is what the handlers need. Its fields come with the parts that use them.
@@ -149,6 +150,7 @@ func newServer(deps Deps) (*server, *http.ServeMux) {
 		Limiter: limiter, AppURL: deps.Settings.AppPublicURL,
 	})
 	jobs.Register(s.api, jobs.RouteDeps{Auth: deps.Auth, Backups: deps.Backups})
+	wall.Register(s.api, wall.Deps{DB: deps.DB, Clock: deps.Clock, Key: deps.Settings.WallKey})
 	events.Register(s.api, deps.Auth, hub)
 	allowUnknownProperties(s.api.OpenAPI().Components.Schemas)
 	return s, mux

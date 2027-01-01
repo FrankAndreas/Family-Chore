@@ -66,3 +66,12 @@ SELECT * FROM transactions WHERE reference_instance_id = ? ORDER BY id LIMIT 1;
 
 -- name: SetInstancePhoto :exec
 UPDATE task_instances SET completion_photo_url = ? WHERE id = ?;
+
+-- Everything due on a day (from, to) of the people who have the app, for the wall: by person, in the day's order.
+-- name: ListDayForWall :many
+SELECT users.id AS user_id, users.nickname, users.color, tasks.name AS task, task_instances.status
+FROM task_instances
+JOIN tasks ON tasks.id = task_instances.task_id
+JOIN users ON users.id = task_instances.user_id
+WHERE task_instances.due_time >= ? AND task_instances.due_time < ? AND users.is_active = 1
+ORDER BY users.nickname COLLATE NOCASE, users.id, task_instances.due_time, task_instances.id;

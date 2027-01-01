@@ -118,12 +118,13 @@ func TestMailSettingsAreRead(t *testing.T) {
 	t.Setenv("MAIL_FROM", "c@example.org")
 	t.Setenv("MAIL_OUTBOX", "/tmp/out")
 	t.Setenv("APP_PUBLIC_URL", "https://chores.example.org")
+	t.Setenv("WALL_KEY", " w4 ")
 	s, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s.ResendAPIKey != "re_x" || s.MailFrom != "c@example.org" || s.MailOutbox != "/tmp/out" ||
-		s.AppPublicURL != "https://chores.example.org" {
+		s.AppPublicURL != "https://chores.example.org" || s.WallKey != "w4" {
 		t.Errorf("%+v", s)
 	}
 }

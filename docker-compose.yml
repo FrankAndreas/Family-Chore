@@ -37,6 +37,8 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - MAIL_FROM=${MAIL_FROM:-}
       - APP_PUBLIC_URL=${APP_PUBLIC_URL:-}
+      # Today's chores on the family hub's wall: the same key as the hub's WALL_KEY; empty = off
+      - WALL_KEY=${WALL_KEY:-}
       # The backend's soft memory cap (Go's garbage collector works harder near it)
       - GOMEMLIMIT=64MiB
     restart: unless-stopped
